@@ -6,6 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TESLAVI · Acceso al Sistema</title>
   <meta name="description" content="Sistema Web Integral de Gestión Académica — Instituto Tecnológico TESLAVI">
+  <!-- PWA: app instalable + modo sin internet + notificaciones (ver sw.js y assets/js/02-pwa.js) -->
+  <link rel="manifest" href="manifest-admin.webmanifest">
+  <meta name="theme-color" content="#146C46">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TESLAVI Admin">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,6 +51,7 @@
   <link rel="stylesheet" href="assets/css/02-base.css">
   <link rel="stylesheet" href="assets/css/03-componentes.css">
   <script src="assets/js/01-ui.js"></script>
+  <script src="assets/js/02-pwa.js"></script>
 
   <style>
     /* ---------------- Panel institucional (izquierda) ---------------- */
@@ -1018,6 +1028,16 @@
             </svg> <span
               style="font-family: var(--f-datos); color: var(--verde-600); opacity: 0.7; margin-right: 8px; font-size: 13px;">13</span>
             Gastos e Ingresos</div>
+
+          <div class="sidebar-grupo">Comunicación</div>
+          <div class="menu-item" id="menu-admin-avisos" onclick="cambiarSeccion('seccion-avisos', this)"><svg class="ui-icon"
+              width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg> <span
+              style="font-family: var(--f-datos); color: var(--verde-600); opacity: 0.7; margin-right: 8px; font-size: 13px;">AV</span>
+            Avisos y Notificaciones</div>
 
           <div class="sidebar-grupo">Sistema</div>
           <a class="menu-item" id="menu-admin-usuarios" href="usuarios.html"><svg class="ui-icon" width="18" height="18"
@@ -3595,6 +3615,116 @@
               </div>
             </div>
           </div>
+          <!-- SECCIÓN: AVISOS Y NOTIFICACIONES PUSH (sw.js + Edge Function enviar-notificaciones) -->
+          <div id="seccion-avisos" class="seccion">
+            <h1 class="header-title">Avisos y Notificaciones</h1>
+            <p class="header-desc">Mandá un aviso al teléfono de estudiantes, docentes, ambos o a personas puntuales.
+              Le llega a quien haya instalado la app y activado las notificaciones.</p>
+
+            <div class="avisos-grid">
+              <div class="form-card avisos-nuevo">
+                <h3 class="avisos-h3">Nuevo aviso</h3>
+
+                <div class="campo">
+                  <label>¿A quién?</label>
+                  <div class="avisos-destinos" role="radiogroup" aria-label="Destinatarios">
+                    <label><input type="radio" name="avisoDestino" value="estudiantes" checked> Estudiantes</label>
+                    <label><input type="radio" name="avisoDestino" value="docentes"> Docentes</label>
+                    <label><input type="radio" name="avisoDestino" value="ambos"> Ambos</label>
+                    <label><input type="radio" name="avisoDestino" value="individual"> Personas puntuales</label>
+                  </div>
+                </div>
+
+                <div class="form-grid-2" id="avisoFiltros">
+                  <div class="campo">
+                    <label for="avisoSemestre">Semestre (estudiantes)</label>
+                    <select id="avisoSemestre" class="select-css">
+                      <option value="">Todos los semestres</option>
+                      <option value="1">Primer Semestre</option>
+                      <option value="2">Segundo Semestre</option>
+                      <option value="3">Tercer Semestre</option>
+                      <option value="4">Cuarto Semestre</option>
+                      <option value="5">Quinto Semestre</option>
+                      <option value="6">Sexto Semestre</option>
+                    </select>
+                  </div>
+                  <div class="campo">
+                    <label for="avisoTurno">Turno (estudiantes)</label>
+                    <select id="avisoTurno" class="select-css">
+                      <option value="">Todos los turnos</option>
+                      <option value="Mañana">Mañana</option>
+                      <option value="Noche">Noche</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="avisoIndividual" class="oculto">
+                  <div class="campo">
+                    <label for="avisoBuscar">Buscar estudiante o docente</label>
+                    <input type="search" id="avisoBuscar" class="select-css" placeholder="Nombre, apellido o CI" autocomplete="off">
+                  </div>
+                  <div id="avisoResultados" class="avisos-resultados"></div>
+                  <div id="avisoElegidos" class="avisos-elegidos"></div>
+                </div>
+
+                <div class="campo">
+                  <label for="avisoTitulo">Título</label>
+                  <input type="text" id="avisoTitulo" class="select-css" maxlength="120" placeholder="Ej. Suspensión de clases">
+                </div>
+                <div class="campo">
+                  <label for="avisoCuerpo">Mensaje <span id="avisoContador" class="avisos-contador">0/500</span></label>
+                  <textarea id="avisoCuerpo" class="select-css" rows="4" maxlength="500" placeholder="Escribí el aviso…"></textarea>
+                </div>
+                <label class="avisos-check"><input type="checkbox" id="avisoImportante"> Importante: queda fijo en la pantalla del teléfono hasta que lo abran</label>
+
+                <p id="avisoAlcance" class="avisos-alcance">Calculando alcance…</p>
+                <button type="button" class="btn-ingresar" id="btnEnviarAviso" style="width:auto; padding: 11px 24px;" onclick="window.enviarAvisoPush()">Enviar aviso</button>
+              </div>
+
+              <div class="avisos-lateral">
+                <div class="form-card">
+                  <h3 class="avisos-h3">Recordatorio automático de pagos</h3>
+                  <p class="avisos-texto">Todos los días a las <strong>6:50</strong> y a las <strong>18:30</strong> les llega
+                    a los estudiantes con pagos pendientes: <em>“Tus notas están bloqueadas. Pasá por Administración para
+                    regularizar tu situación.”</em></p>
+                  <div class="avisos-stats">
+                    <div><span id="statDeudores">—</span><small>con pagos pendientes</small></div>
+                    <div><span id="statDeudoresApp">—</span><small>de ellos con notificaciones</small></div>
+                  </div>
+                  <button type="button" class="btn-secundario" id="btnRecordatorioAhora" onclick="window.enviarRecordatorioPagoAhora()">Enviar recordatorio ahora</button>
+                </div>
+
+                <div class="form-card">
+                  <h3 class="avisos-h3">Teléfonos conectados</h3>
+                  <div class="avisos-stats">
+                    <div><span id="statSusEst">—</span><small>estudiantes</small></div>
+                    <div><span id="statSusDoc">—</span><small>docentes</small></div>
+                  </div>
+                  <p class="avisos-texto" style="margin-top:12px;">Para sumar más: que entren a su portal desde el teléfono,
+                    toquen <strong>Instalar app</strong> y luego <strong>Activar notificaciones</strong>.</p>
+                </div>
+
+                <div class="form-card">
+                  <h3 class="avisos-h3">Usar sin internet</h3>
+                  <p class="avisos-texto">Todo lo que abras con internet (notas, asistencia, estudiantes, finanzas) queda
+                    guardado en este equipo. Si se corta la conexión, la app muestra la última copia guardada.
+                    Para guardar cambios sí hace falta internet.</p>
+                  <button type="button" class="btn-secundario" onclick="window.TeslaviPWA && window.TeslaviPWA.instalar()">Instalar app en este equipo</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-card" style="max-width: 100%; margin-top: var(--e-6);">
+              <h3 class="avisos-h3">Historial de avisos enviados</h3>
+              <div style="overflow-x:auto;">
+                <table class="materia-table" style="width:100%; min-width: 720px;">
+                  <thead><tr><th>Fecha</th><th>Aviso</th><th>Para</th><th>Enviado por</th><th style="text-align:center;">Teléfonos</th></tr></thead>
+                  <tbody id="tbodyHistorialAvisos"><tr><td colspan="5">Cargando…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
           <div id="seccion-visor-admin-asistencia" class="seccion">
             <div style="display:flex; justify-content:space-between; align-items:flex-start;">
               <div>
@@ -4027,7 +4157,7 @@
     // lista (ej. seccion-inicio, o visores internos) no se filtra.
     const SECCIONES_CON_PERMISO = ['estudiantes', 'docentes', 'materias', 'admin-academico', 'bloqueo-notas', 'historial-academico',
       'estadisticas', 'centralizador', 'libretas', 'finanzas-dashboard', 'financiero',
-      'cobranza', 'caja', 'reportes-financieros', 'gastos-institucionales'];
+      'cobranza', 'caja', 'reportes-financieros', 'gastos-institucionales', 'avisos'];
     const MENU_ID_POR_SECCION = {
       'estudiantes': 'menu-admin-estudiantes', 'docentes': 'menu-admin-docentes',
       'materias': 'menu-admin-materias', 'admin-academico': 'menu-admin-academico',
@@ -4036,7 +4166,8 @@
       'libretas': 'menu-admin-libretas', 'finanzas-dashboard': 'menu-admin-finanzas-dashboard',
       'financiero': 'menu-admin-financiero', 'cobranza': 'menu-admin-cobranza',
       'caja': 'menu-admin-caja', 'reportes-financieros': 'menu-admin-reportes-financieros',
-      'gastos-institucionales': 'menu-admin-gastos'
+      'gastos-institucionales': 'menu-admin-gastos',
+      'avisos': 'menu-admin-avisos'
     };
 
     window.puedeVerSeccion = function (idSeccion) {
@@ -4072,6 +4203,7 @@
       }
 
       window.usuarioActual = { id: userId, rol: rol, nombre: data.name || "Administrador" };
+      try { localStorage.setItem('teslavi-ultimo-usuario', JSON.stringify({ id: userId })); } catch (e) { }
 
       // Permisos por rol (qué secciones del sidebar ve) — Admin/SuperAdmin
       // no necesitan consultar la tabla, siempre ven todo.
@@ -4142,7 +4274,8 @@
       'seccion-reportes-financieros': 'Financiero / Reportes',
       'seccion-gastos-institucionales': 'Financiero / Gastos e Ingresos',
       'seccion-visor-admin-notas': 'Notas y Asistencia / Ver Notas',
-      'seccion-visor-admin-asistencia': 'Notas y Asistencia / Auditar Asistencia'
+      'seccion-visor-admin-asistencia': 'Notas y Asistencia / Auditar Asistencia',
+      'seccion-avisos': 'Avisos y Notificaciones'
     };
 
     /* Los ítems del sidebar son <div onclick>, no <button> — sin esto,
@@ -4181,6 +4314,9 @@
       // Cargar datos bajo demanda si corresponden a la sección
       if (idSeccion === 'seccion-admin-academico' && typeof window.cargarAdminAcademico === 'function') {
         window.cargarAdminAcademico();
+      }
+      if (idSeccion === 'seccion-avisos' && typeof window.cargarAvisos === 'function') {
+        window.cargarAvisos();
       }
       if (idSeccion === 'seccion-bloqueo-notas' && typeof window.cargarBloqueoNotas === 'function') {
         window.cargarBloqueoNotas();
@@ -4974,6 +5110,7 @@
     };
 
     btnSalir.addEventListener("click", async () => {
+      try { localStorage.removeItem('teslavi-ultimo-usuario'); } catch (e) { }
       await supabaseClient.auth.signOut();
       vistaSistema.style.display = "none";
       vistaLogin.style.display = "grid"; // el layout original usa CSS Grid
@@ -9379,7 +9516,26 @@
 
     /* Si ya existe una sesión activa al cargar la página, redirige de una vez. */
     async function verificarSesionExistente() {
-      const { data: { session } } = await supabaseClient.auth.getSession();
+      let session = null;
+      try {
+        ({ data: { session } } = await supabaseClient.auth.getSession());
+      } catch (e) { /* sin internet al renovar la sesión */ }
+
+      // SIN INTERNET: entrar con el último usuario que usó este equipo
+      // (si no cerró sesión) y mostrar los datos guardados por sw.js.
+      if (!session && navigator.onLine === false) {
+        let ultimo = null;
+        try { ultimo = JSON.parse(localStorage.getItem('teslavi-ultimo-usuario') || 'null'); } catch (e) { }
+        if (!ultimo || !ultimo.id) return;
+        pantallaVerificando.classList.add("visible");
+        try {
+          await redirigirSegunRol(ultimo.id);
+        } catch (err) {
+          pantallaVerificando.classList.remove("visible");
+          if (window.toast) window.toast('Sin internet y sin datos guardados de tu usuario. Conectate para entrar.', 'error');
+        }
+        return;
+      }
       if (!session) return;
 
       pantallaVerificando.classList.add("visible");
@@ -9387,10 +9543,24 @@
         await redirigirSegunRol(session.user.id);
       } catch (err) {
         // Sesión inválida o sin perfil: se cierra y se deja el login visible
-        await supabaseClient.auth.signOut();
+        // (sin internet NO se cierra, para no perder la sesión guardada).
+        if (navigator.onLine !== false) await supabaseClient.auth.signOut();
         pantallaVerificando.classList.remove("visible");
       }
     }
+
+    // Al volver internet: si la sesión se perdió mientras no había red,
+    // pedir que entre de nuevo (los cambios necesitan sesión válida).
+    window.addEventListener('online', async function () {
+      if (!window.usuarioActual) return;
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (!session) {
+          if (window.toast) window.toast('Volvió internet. Iniciá sesión de nuevo para poder guardar cambios.', 'info');
+          setTimeout(function () { location.reload(); }, 2500);
+        }
+      } catch (e) { }
+    });
 
     // =====================================================
     // RESPONSIVE: Toggle del Sidebar en móvil/tablet
@@ -12824,6 +12994,281 @@
 
   </script>
 
+  <!-- ============================================================
+       AVISOS Y NOTIFICACIONES PUSH
+       Envío: Edge Function "enviar-notificaciones" (supabase/functions).
+       Tablas: push_suscripciones, avisos (migración 033).
+       ============================================================ -->
+  <style>
+    #seccion-avisos .oculto { display: none !important; }
+    .avisos-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--e-6, 24px); align-items: start; }
+    .avisos-lateral { display: flex; flex-direction: column; gap: var(--e-6, 24px); }
+    .avisos-lateral .form-card, .avisos-nuevo { max-width: 100%; margin: 0; }
+    .avisos-h3 { margin: 0 0 12px; color: var(--verde-950); font-size: 16px; }
+    .avisos-texto { color: var(--texto-suave); font-size: 13.5px; line-height: 1.55; margin: 0 0 12px; }
+    .avisos-destinos { display: flex; flex-wrap: wrap; gap: 8px; }
+    .avisos-destinos label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--borde); border-radius: 999px;
+      padding: 8px 14px; font-size: 13.5px; cursor: pointer; background: var(--superficie); margin: 0; font-weight: 500; }
+    .avisos-destinos label:has(input:checked) { border-color: var(--verde-600); background: var(--verde-50); color: var(--verde-800, var(--verde-600)); }
+    .avisos-destinos input { accent-color: var(--verde-600); margin: 0; }
+    .avisos-contador { float: right; font-weight: 400; color: var(--texto-tenue); font-size: 12px; }
+    .avisos-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--texto-suave); margin: 4px 0 12px; cursor: pointer; }
+    .avisos-check input { accent-color: var(--verde-600); margin-top: 2px; }
+    .avisos-alcance { font-size: 13.5px; color: var(--texto); background: var(--info-bg); border-radius: var(--radio, 10px); padding: 10px 12px; margin: 0 0 14px; line-height: 1.45; }
+    .avisos-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .avisos-stats div { background: var(--superficie-2, var(--fondo)); border-radius: var(--radio, 10px); padding: 10px 12px; }
+    .avisos-stats span { display: block; font-family: var(--f-datos); font-size: 24px; font-weight: 700; color: var(--verde-600); line-height: 1.1; }
+    .avisos-stats small { font-size: 12px; color: var(--texto-suave); }
+    .avisos-resultados { max-height: 220px; overflow-y: auto; border: 1px solid var(--borde); border-radius: var(--radio, 10px); margin-bottom: 10px; }
+    .avisos-resultados:empty { display: none; }
+    .avisos-resultados button { display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: left; background: none; border: 0;
+      border-bottom: 1px solid var(--borde); padding: 9px 12px; font: inherit; font-size: 13.5px; cursor: pointer; color: var(--texto); }
+    .avisos-resultados button:hover { background: var(--verde-50); }
+    .avisos-resultados small { color: var(--texto-tenue); white-space: nowrap; }
+    .avisos-elegidos { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .avisos-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--verde-50); color: var(--verde-800, var(--verde-600));
+      border-radius: 999px; padding: 5px 6px 5px 12px; font-size: 12.5px; font-weight: 600; }
+    .avisos-chip button { border: 0; background: rgba(0,0,0,.08); color: inherit; border-radius: 50%; width: 20px; height: 20px; cursor: pointer; line-height: 1; }
+    .avisos-chip .sin-app { font-weight: 400; opacity: .7; }
+    .avisos-tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--verde-50); color: var(--verde-600); }
+    .avisos-tag.auto { background: var(--alerta-bg); color: var(--alerta-texto, #8A4B00); }
+    @media (max-width: 900px) { .avisos-grid { grid-template-columns: 1fr; } }
+  </style>
+  <script>
+    (function () {
+      let cache = null;          // { estudiantes, docentes, subs }
+      let elegidos = [];         // [{ tipo, id, nombre }]
+
+      const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const destinoActual = () => (document.querySelector('input[name="avisoDestino"]:checked') || {}).value || 'estudiantes';
+      const NOMBRE_DESTINO = { estudiantes: 'Estudiantes', docentes: 'Docentes', ambos: 'Estudiantes y docentes', individual: 'Personas puntuales', recordatorio_pago: 'Recordatorio de pago' };
+
+      async function cargarBase(forzar) {
+        if (cache && !forzar) return cache;
+        const [est, doc, sus] = await Promise.all([
+          supabaseClient.from('estudiantes').select('id, nombres, apellidos, ci, semestre, turno, estado, estado_financiero'),
+          supabaseClient.from('docentes').select('ci, nombre_completo'),
+          supabaseClient.from('push_suscripciones').select('tipo, estudiante_id, docente_ci')
+        ]);
+        if (sus.error) throw new Error('FALTA_MIGRACION');
+        if (est.error) throw est.error;
+        cache = {
+          estudiantes: (est.data || []).filter((e) => !e.estado || e.estado === 'Activo'),
+          docentes: doc.data || [],
+          estConApp: new Set((sus.data || []).filter((s) => s.tipo === 'estudiante').map((s) => s.estudiante_id)),
+          docConApp: new Set((sus.data || []).filter((s) => s.tipo === 'docente').map((s) => String(s.docente_ci))),
+          totalSusEst: (sus.data || []).filter((s) => s.tipo === 'estudiante').length,
+          totalSusDoc: (sus.data || []).filter((s) => s.tipo === 'docente').length
+        };
+        return cache;
+      }
+
+      function estudiantesFiltrados() {
+        const sem = document.getElementById('avisoSemestre').value;
+        const tur = document.getElementById('avisoTurno').value;
+        return cache.estudiantes.filter((e) => (!sem || String(e.semestre) === sem) && (!tur || e.turno === tur));
+      }
+
+      function actualizarAlcance() {
+        const caja = document.getElementById('avisoAlcance');
+        if (!cache) return;
+        const d = destinoActual();
+        let personas = 0, conApp = 0;
+        if (d === 'estudiantes' || d === 'ambos') {
+          const lista = estudiantesFiltrados();
+          personas += lista.length;
+          conApp += lista.filter((e) => cache.estConApp.has(e.id)).length;
+        }
+        if (d === 'docentes' || d === 'ambos') {
+          personas += cache.docentes.length;
+          conApp += cache.docentes.filter((x) => cache.docConApp.has(String(x.ci))).length;
+        }
+        if (d === 'individual') {
+          personas = elegidos.length;
+          conApp = elegidos.filter((p) => p.tipo === 'estudiante' ? cache.estConApp.has(p.id) : cache.docConApp.has(String(p.id))).length;
+        }
+        caja.innerHTML = personas === 0
+          ? 'No hay destinatarios con este filtro.'
+          : `Va dirigido a <strong>${personas}</strong> persona${personas === 1 ? '' : 's'}. ` +
+            `Le llega al teléfono a <strong>${conApp}</strong> (las que tienen notificaciones activadas).`;
+      }
+
+      function pintarElegidos() {
+        document.getElementById('avisoElegidos').innerHTML = elegidos.map((p, i) => {
+          const tieneApp = p.tipo === 'estudiante' ? cache.estConApp.has(p.id) : cache.docConApp.has(String(p.id));
+          return `<span class="avisos-chip">${esc(p.nombre)}${tieneApp ? '' : ' <span class="sin-app">(sin app)</span>'}` +
+            `<button type="button" aria-label="Quitar" data-quitar="${i}">×</button></span>`;
+        }).join('');
+        actualizarAlcance();
+      }
+
+      function buscar() {
+        const q = document.getElementById('avisoBuscar').value.trim().toLowerCase();
+        const cont = document.getElementById('avisoResultados');
+        if (q.length < 2) { cont.innerHTML = ''; return; }
+        const ya = new Set(elegidos.map((p) => p.tipo + ':' + p.id));
+        const est = cache.estudiantes.filter((e) => `${e.apellidos} ${e.nombres} ${e.ci}`.toLowerCase().includes(q))
+          .slice(0, 15).map((e) => ({ tipo: 'estudiante', id: e.id, nombre: `${e.apellidos} ${e.nombres}`, extra: `Est. · ${e.semestre}° ${e.turno || ''}` }));
+        const doc = cache.docentes.filter((x) => `${x.nombre_completo} ${x.ci}`.toLowerCase().includes(q))
+          .slice(0, 10).map((x) => ({ tipo: 'docente', id: String(x.ci), nombre: x.nombre_completo, extra: 'Docente' }));
+        const todos = est.concat(doc).filter((p) => !ya.has(p.tipo + ':' + p.id));
+        cont.innerHTML = todos.length
+          ? todos.map((p) => `<button type="button" data-p='${esc(JSON.stringify(p))}'><span>${esc(p.nombre)}</span><small>${esc(p.extra)}</small></button>`).join('')
+          : '<div style="padding:10px 12px; font-size:13px; color:var(--texto-suave);">Sin resultados</div>';
+      }
+
+      async function cargarHistorial() {
+        const tbody = document.getElementById('tbodyHistorialAvisos');
+        const { data, error } = await supabaseClient.from('avisos').select('*').order('creado_en', { ascending: false }).limit(60);
+        if (error) { tbody.innerHTML = '<tr><td colspan="5">No se pudo cargar el historial.</td></tr>'; return; }
+        if (!data || !data.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:var(--texto-suave);">Todavía no se envió ningún aviso.</td></tr>'; return; }
+        tbody.innerHTML = data.map((a) => {
+          const f = new Date(a.creado_en);
+          const fecha = f.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + f.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
+          let para = NOMBRE_DESTINO[a.destino] || a.destino;
+          const fl = a.filtro || {};
+          if (fl.semestre) para += ` · ${fl.semestre}° sem.`;
+          if (fl.turno) para += ` · ${fl.turno}`;
+          return `<tr>
+            <td style="white-space:nowrap;">${esc(fecha)}</td>
+            <td><strong>${esc(a.titulo)}</strong><div style="font-size:12.5px; color:var(--texto-suave); max-width:420px;">${esc(a.cuerpo)}</div></td>
+            <td><span class="avisos-tag${a.automatico ? ' auto' : ''}">${esc(para)}</span><div style="font-size:12px; color:var(--texto-tenue);">${a.destinatarios} persona(s)</div></td>
+            <td>${esc(a.enviado_por_nombre || '—')}</td>
+            <td style="text-align:center;">${a.enviados}/${a.dispositivos}${a.fallidos ? `<div style="font-size:11.5px; color:var(--error-texto);">${a.fallidos} fallidos</div>` : ''}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      function pintarStats() {
+        const deudores = cache.estudiantes.filter((e) => e.estado_financiero && e.estado_financiero !== 'AL_DIA');
+        document.getElementById('statDeudores').textContent = deudores.length;
+        document.getElementById('statDeudoresApp').textContent = deudores.filter((e) => cache.estConApp.has(e.id)).length;
+        document.getElementById('statSusEst').textContent = cache.totalSusEst;
+        document.getElementById('statSusDoc').textContent = cache.totalSusDoc;
+      }
+
+      window.cargarAvisos = async function () {
+        try {
+          await cargarBase(true);
+          pintarStats();
+          actualizarAlcance();
+          pintarElegidos();
+        } catch (e) {
+          const caja = document.getElementById('avisoAlcance');
+          caja.innerHTML = e.message === 'FALTA_MIGRACION'
+            ? 'Falta ejecutar la migración <strong>033_notificaciones_push.sql</strong> en Supabase (SQL Editor) para activar los avisos.'
+            : 'No se pudieron cargar los datos. Revisá la conexión.';
+        }
+        cargarHistorial();
+      };
+
+      async function invocar(body) {
+        const { data, error } = await supabaseClient.functions.invoke('enviar-notificaciones', { body });
+        if (error) {
+          let msg = error.message;
+          try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { }
+          throw new Error(msg);
+        }
+        if (data && data.error) throw new Error(data.error);
+        return data;
+      }
+
+      window.enviarAvisoPush = async function () {
+        if (!cache) { window.toast('Esperá a que cargue la sección.', 'error'); return; }
+        const titulo = document.getElementById('avisoTitulo').value.trim();
+        const cuerpo = document.getElementById('avisoCuerpo').value.trim();
+        const destino = destinoActual();
+        if (!titulo || !cuerpo) { window.toast('Escribí el título y el mensaje.', 'error'); return; }
+        if (destino === 'individual' && !elegidos.length) { window.toast('Elegí al menos una persona.', 'error'); return; }
+        if (navigator.onLine === false) { window.toast('Sin internet no se pueden enviar avisos.', 'error'); return; }
+
+        const ok = await window.confirmarAccion({
+          titulo: 'Enviar aviso',
+          cuerpo: `<strong>${esc(titulo)}</strong><br>${esc(cuerpo)}<br><br>${document.getElementById('avisoAlcance').innerHTML}`,
+          textoConfirmar: 'Enviar'
+        });
+        if (!ok) return;
+
+        const btn = document.getElementById('btnEnviarAviso');
+        btn.disabled = true; btn.textContent = 'Enviando…';
+        try {
+          const body = { modo: 'aviso', titulo, cuerpo, destino, importante: document.getElementById('avisoImportante').checked };
+          if (destino === 'estudiantes' || destino === 'ambos') {
+            body.semestre = document.getElementById('avisoSemestre').value || null;
+            body.turno = document.getElementById('avisoTurno').value || null;
+          }
+          if (destino === 'individual') {
+            body.estudiante_ids = elegidos.filter((p) => p.tipo === 'estudiante').map((p) => p.id);
+            body.docente_cis = elegidos.filter((p) => p.tipo === 'docente').map((p) => p.id);
+          }
+          const r = await invocar(body);
+          window.toast(`Aviso enviado: llegó a ${r.enviados} de ${r.dispositivos} teléfono(s).`);
+          document.getElementById('avisoTitulo').value = '';
+          document.getElementById('avisoCuerpo').value = '';
+          document.getElementById('avisoContador').textContent = '0/500';
+          document.getElementById('avisoImportante').checked = false;
+          elegidos = [];
+          pintarElegidos();
+          cargarHistorial();
+          if (window.registrarAuditoria) Promise.resolve().then(() => window.registrarAuditoria(`Envió aviso push "${titulo}" (${NOMBRE_DESTINO[destino]})`, 'Avisos')).catch(() => {});
+        } catch (e) {
+          console.error(e);
+          window.toast('No se pudo enviar: ' + e.message, 'error');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Enviar aviso';
+        }
+      };
+
+      window.enviarRecordatorioPagoAhora = async function () {
+        if (navigator.onLine === false) { window.toast('Sin internet no se pueden enviar avisos.', 'error'); return; }
+        const ok = await window.confirmarAccion({
+          titulo: 'Enviar recordatorio de pago',
+          cuerpo: 'Se envía ahora a todos los estudiantes activos con pagos pendientes que tengan las notificaciones activadas. (Igual se sigue enviando solo a las 6:50 y 18:30.)',
+          textoConfirmar: 'Enviar ahora'
+        });
+        if (!ok) return;
+        const btn = document.getElementById('btnRecordatorioAhora');
+        btn.disabled = true; btn.textContent = 'Enviando…';
+        try {
+          const r = await invocar({ modo: 'recordatorio_pago' });
+          window.toast(`Recordatorio enviado a ${r.enviados} teléfono(s) de ${r.destinatarios} estudiante(s) con deuda.`);
+          window.cargarAvisos();
+        } catch (e) {
+          window.toast('No se pudo enviar: ' + e.message, 'error');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Enviar recordatorio ahora';
+        }
+      };
+
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('input[name="avisoDestino"]').forEach((r) => r.addEventListener('change', function () {
+          const d = destinoActual();
+          document.getElementById('avisoFiltros').classList.toggle('oculto', !(d === 'estudiantes' || d === 'ambos'));
+          document.getElementById('avisoIndividual').classList.toggle('oculto', d !== 'individual');
+          actualizarAlcance();
+        }));
+        ['avisoSemestre', 'avisoTurno'].forEach((id) => document.getElementById(id).addEventListener('change', actualizarAlcance));
+        document.getElementById('avisoBuscar').addEventListener('input', () => { if (cache) buscar(); });
+        document.getElementById('avisoResultados').addEventListener('click', function (ev) {
+          const b = ev.target.closest('button[data-p]');
+          if (!b) return;
+          elegidos.push(JSON.parse(b.getAttribute('data-p')));
+          document.getElementById('avisoBuscar').value = '';
+          this.innerHTML = '';
+          pintarElegidos();
+        });
+        document.getElementById('avisoElegidos').addEventListener('click', function (ev) {
+          const b = ev.target.closest('button[data-quitar]');
+          if (!b) return;
+          elegidos.splice(Number(b.getAttribute('data-quitar')), 1);
+          pintarElegidos();
+        });
+        document.getElementById('avisoCuerpo').addEventListener('input', function () {
+          document.getElementById('avisoContador').textContent = `${this.value.length}/500`;
+        });
+      });
+    })();
+  </script>
 </body>
 
 </html>

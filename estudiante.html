@@ -6,6 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TESLAVI · Mis Notas</title>
   <meta name="description" content="Portal del estudiante — Instituto Tecnológico TESLAVI">
+  <!-- PWA: app instalable + modo sin internet + notificaciones (ver sw.js y assets/js/02-pwa.js) -->
+  <link rel="manifest" href="manifest-estudiante.webmanifest">
+  <meta name="theme-color" content="#146C46">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TESLAVI Notas">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -32,6 +41,7 @@
   </script>
   <link rel="stylesheet" href="assets/css/02-base.css">
   <script src="assets/js/01-ui.js"></script>
+  <script src="assets/js/02-pwa.js"></script>
 
   <style>
     html, body { height: 100%; margin: 0; }
@@ -448,9 +458,11 @@
       <!-- VISTA: BLOQUEADO POR SALDO -->
       <div id="vistaBloqueoEst" class="oculto">
         <div class="bloqueo-icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
-        <h2 class="bloqueo-titulo">No podés ver tus notas todavía</h2>
+        <h2 class="bloqueo-titulo">Tu nota está bloqueada</h2>
         <p class="bloqueo-texto" id="bloqueoNombreEst"></p>
-        <p class="bloqueo-texto"><strong>Regularizá tus pagos y pasá por Administración</strong> para ponerte al día y volver a consultar tus notas.</p>
+        <p class="bloqueo-texto">Tenés pagos pendientes.</p>
+        <p class="bloqueo-texto"><strong>Pase por Administración para regularizar su situación.</strong></p>
+        <div id="notifBloqueoEst"></div>
         <button type="button" class="btn-secundario" onclick="window.cerrarSesionEstudiante()">Volver</button>
       </div>
 
@@ -512,6 +524,7 @@
           <span class="etiqueta">Promedio final</span>
           <span class="valor" id="promedioFinalEst">—</span>
         </div>
+        <div id="notifNotasEst"></div>
         <button type="button" class="btn-secundario" onclick="window.cerrarSesionEstudiante()">Cerrar sesión</button>
       </div>
 
@@ -754,8 +767,18 @@
 
         window.estudianteSesionActual = est;
         document.getElementById('zonaClaveEst').classList.remove('oculto');
+        try { localStorage.setItem('teslavi-ultimo-ci', ci); } catch (e) { }
 
-        if (est.estado_financiero !== 'AL_DIA') {
+        // Notificaciones push: tarjeta "Activar" en la vista que se muestre.
+        const datosPush = { tipo: 'estudiante', estudiante_id: est.id, nombre: `${est.apellidos} ${est.nombres}` };
+        const bloqueado = est.estado_financiero !== 'AL_DIA';
+        document.getElementById(bloqueado ? 'notifNotasEst' : 'notifBloqueoEst').innerHTML = '';
+        if (window.TeslaviPWA) {
+          window.TeslaviPWA.tarjetaNotificaciones(
+            document.getElementById(bloqueado ? 'notifBloqueoEst' : 'notifNotasEst'), supabaseClient, datosPush);
+        }
+
+        if (bloqueado) {
           document.getElementById('bloqueoNombreEst').textContent = `${est.apellidos} ${est.nombres} — CI: ${est.ci}`;
           mostrarVista('vistaBloqueoEst');
         } else {
@@ -935,6 +958,16 @@
     }
   </script>
 
+  <script>
+    // Recordar el último carnet usado en este teléfono (la contraseña no se guarda).
+    (function () {
+      try {
+        var ci = localStorage.getItem('teslavi-ultimo-ci');
+        var campo = document.getElementById('ciInput');
+        if (ci && campo && !campo.value) campo.value = ci;
+      } catch (e) { }
+    })();
+  </script>
 </body>
 
 </html>

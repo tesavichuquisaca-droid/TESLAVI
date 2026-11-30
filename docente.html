@@ -6,6 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TESLAVI · Portal Docente</title>
   <meta name="description" content="Portal del Docente — Instituto Tecnológico TESLAVI">
+  <!-- PWA: app instalable + modo sin internet + notificaciones (ver sw.js y assets/js/02-pwa.js) -->
+  <link rel="manifest" href="manifest-docente.webmanifest">
+  <meta name="theme-color" content="#146C46">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TESLAVI Docente">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,6 +45,7 @@
   <link rel="stylesheet" href="assets/css/02-base.css">
   <link rel="stylesheet" href="assets/css/03-componentes.css">
   <script src="assets/js/01-ui.js"></script>
+  <script src="assets/js/02-pwa.js"></script>
 
   <style>
     /* ---------------- Panel institucional (izquierda) ---------------- */
@@ -280,6 +290,7 @@
           <div id="seccion-mis-materias" class="seccion activa">
             <h1 class="header-title">Mis Materias Asignadas</h1>
             <p class="header-desc">Seleccione una materia para calificar o registrar asistencia de sus estudiantes.</p>
+            <div id="notifDocente" style="max-width: 640px;"></div>
             <div id="contenedorMisMaterias" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--e-6);"></div>
           </div>
 
@@ -628,6 +639,12 @@
       window.cargarMisMaterias();
       window.cargarConfigTrimestres();
       window.registrarAuditoria("Inició sesión en el portal docente", "Autenticación");
+      // Notificaciones push: avisos de Administración a docentes.
+      if (window.TeslaviPWA) {
+        window.TeslaviPWA.tarjetaNotificaciones(document.getElementById('notifDocente'), supabaseClient, {
+          tipo: 'docente', docente_ci: String(window.usuarioLogueado.ci), nombre: window.usuarioLogueado.nombre_completo
+        });
+      }
     }
 
     /* Fechas de Trimestre 1 / Trimestre 2 (config global, la define Admin).

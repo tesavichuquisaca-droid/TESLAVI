@@ -6,6 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TESLAVI · Usuarios y Permisos</title>
   <meta name="description" content="Panel de Usuarios y Permisos — Instituto Tecnológico TESLAVI">
+  <!-- PWA: app instalable + modo sin internet + notificaciones (ver sw.js y assets/js/02-pwa.js) -->
+  <link rel="manifest" href="manifest-admin.webmanifest">
+  <meta name="theme-color" content="#146C46">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="TESLAVI Admin">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,6 +39,7 @@
   <link rel="stylesheet" href="assets/css/02-base.css">
   <link rel="stylesheet" href="assets/css/03-componentes.css">
   <script src="assets/js/01-ui.js"></script>
+  <script src="assets/js/02-pwa.js"></script>
 
   <style>
     a.menu-item { text-decoration: none; }
@@ -395,7 +405,7 @@
     // sección nueva al sidebar del panel admin, agregarla acá también.
     const SECCIONES_CON_PERMISO = ['estudiantes', 'docentes', 'materias', 'admin-academico', 'bloqueo-notas', 'historial-academico',
       'estadisticas', 'centralizador', 'libretas', 'finanzas-dashboard', 'financiero',
-      'cobranza', 'caja', 'reportes-financieros', 'gastos-institucionales'];
+      'cobranza', 'caja', 'reportes-financieros', 'gastos-institucionales', 'avisos'];
     const ETIQUETA_POR_SECCION = {
       'estudiantes': 'Estudiantes', 'docentes': 'Docentes', 'materias': 'Materias',
       'admin-academico': 'Notas y Asistencia', 'bloqueo-notas': 'Bloqueo de Notas', 'historial-academico': 'Historial Académico','estadisticas': 'Estadísticas y Analítica',
@@ -403,7 +413,8 @@
       'finanzas-dashboard': 'Dashboard Financiero', 'financiero': 'Financiero',
       'cobranza': 'Financiero / Cobranza', 'caja': 'Financiero / Caja',
       'reportes-financieros': 'Financiero / Reportes',
-      'gastos-institucionales': 'Financiero / Gastos e Ingresos'
+      'gastos-institucionales': 'Financiero / Gastos e Ingresos',
+      'avisos': 'Avisos y Notificaciones'
     };
 
     // =====================================================
