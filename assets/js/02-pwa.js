@@ -114,14 +114,30 @@
     }
     btnInstalar.classList.add('visible');
   }
+  /* Si la página tiene sus propios botones [data-pwa-instalar] (ej. el
+     portal del estudiante), se muestran esos en lugar del flotante. */
+  function mostrarBotonesPropios() {
+    var propios = document.querySelectorAll('[data-pwa-instalar]');
+    propios.forEach(function (b) { b.hidden = false; });
+    return propios.length > 0;
+  }
+  function alHaberInstalable() {
+    if (!mostrarBotonesPropios()) mostrarBotonInstalar();
+  }
   window.addEventListener('beforeinstallprompt', function (ev) {
     ev.preventDefault();
     eventoInstalar = ev;
-    if (document.body) mostrarBotonInstalar();
-    else document.addEventListener('DOMContentLoaded', mostrarBotonInstalar);
+    if (document.body) alHaberInstalable();
+    else document.addEventListener('DOMContentLoaded', alHaberInstalable);
+  });
+  // En iPhone no existe el aviso automático: se muestra el botón propio
+  // (al tocarlo explica "Compartir → Agregar a inicio").
+  document.addEventListener('DOMContentLoaded', function () {
+    if (esIOS && !esInstalada) mostrarBotonesPropios();
   });
   window.addEventListener('appinstalled', function () {
     eventoInstalar = null;
+    document.querySelectorAll('[data-pwa-instalar]').forEach(function (b) { b.hidden = true; });
     if (btnInstalar) btnInstalar.classList.remove('visible');
     if (window.toast) window.toast('App instalada. Ya la tenés en tu pantalla de inicio.');
   });

@@ -17,7 +17,7 @@
    teléfonos descarguen la versión nueva.
    ============================================================ */
 
-const VERSION = 'teslavi-v1';
+const VERSION = 'teslavi-v3';
 const CACHE_APP = VERSION + '-app';
 const CACHE_CDN = VERSION + '-cdn';
 const CACHE_DATOS = 'teslavi-datos'; // sin versión: los datos sobreviven a actualizaciones
@@ -31,8 +31,10 @@ const ARCHIVOS_APP = [
   'assets/css/01-tokens.css',
   'assets/css/02-base.css',
   'assets/css/03-componentes.css',
+  'assets/css/04-movil.css',
   'assets/js/01-ui.js',
   'assets/js/02-pwa.js',
+  'assets/js/03-movil.js',
   'assets/img/teslavi.jpg',
   'assets/img/icon-192.png',
   'assets/img/icon-512.png',

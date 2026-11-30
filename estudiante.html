@@ -44,7 +44,13 @@
   <script src="assets/js/02-pwa.js"></script>
 
   <style>
-    html, body { height: 100%; margin: 0; }
+    /* ============================================================
+       Portal del Estudiante — rediseño v2
+       Banda verde institucional arriba + tarjetas. Mobile-first.
+       ============================================================ */
+    html { -webkit-text-size-adjust: 100%; }
+    html, body { margin: 0; }
+    * { box-sizing: border-box; }
 
     body {
       font-family: var(--f-cuerpo);
@@ -52,388 +58,315 @@
       background: var(--fondo);
       -webkit-font-smoothing: antialiased;
       min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background-image:
-        linear-gradient(var(--verde-vivo-texto) 1px, transparent 1px),
-        linear-gradient(90deg, var(--verde-vivo-texto) 1px, transparent 1px);
-      background-size: 40px 40px;
-      background-color: var(--fondo);
+      min-height: 100dvh;
+      position: relative;
     }
+    /* Banda verde superior */
     body::before {
-      content: none;
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 260px;
+      background:
+        radial-gradient(120% 140% at 85% -20%, rgba(255,255,255,.14) 0, transparent 55%),
+        linear-gradient(160deg, var(--verde-950) 0%, var(--verde-800) 55%, var(--verde-600) 100%);
+      z-index: 0;
     }
 
     .contenedor {
+      position: relative;
+      z-index: 1;
       width: 100%;
-      max-width: 480px;
+      max-width: 460px;
+      margin: 0 auto;
+      padding: max(28px, env(safe-area-inset-top)) 16px 32px;
+      transition: max-width .2s ease;
     }
+    .contenedor.ancho { max-width: 860px; }
 
+    /* ---- Marca ---- */
     .marca {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-
-    .marca .sello {
-      width: 44px;
-      height: 44px;
-      margin: 0 auto 12px;
-      border-radius: 50%;
-      background: var(--verde-950);
       display: flex;
       align-items: center;
-      justify-content: center;
+      gap: 12px;
+      color: #fff;
+      margin-bottom: 22px;
     }
-
-    .marca .sello svg {
-      width: 24px;
-      height: 24px;
+    .marca img {
+      width: 48px; height: 48px; border-radius: 50%;
+      object-fit: cover; display: block;
+      box-shadow: 0 0 0 3px rgba(255,255,255,.18);
     }
-
     .marca h1 {
       font-family: var(--f-display);
-      font-size: 20px;
-      color: var(--verde-950);
-      margin: 0 0 4px;
+      font-size: 19px; letter-spacing: .02em;
+      margin: 0; line-height: 1.15;
     }
-
-    .marca p {
-      font-size: 13px;
-      color: var(--texto-suave);
-      margin: 0;
+    .marca p { margin: 2px 0 0; font-size: 12.5px; opacity: .8; }
+    .marca .estado-red {
+      margin-left: auto;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 600;
+      background: rgba(255,255,255,.14);
+      padding: 5px 10px; border-radius: 999px;
     }
+    .estado-red .punto { width: 7px; height: 7px; border-radius: 50%; background: #5BE49B; }
+    .estado-red.sin-red .punto { background: #FFB547; }
 
+    /* ---- Tarjeta base ---- */
     .tarjeta {
       background: var(--superficie);
       border: 1px solid var(--borde);
-      border-radius: var(--r-md);
-      box-shadow: var(--sombra-2);
-      padding: 32px;
+      border-radius: var(--r-lg, 18px);
+      box-shadow: var(--sombra-3, 0 10px 30px rgba(4,24,15,.12));
+      padding: 28px;
     }
+    .tarjeta + .tarjeta, .bloque + .bloque { margin-top: 14px; }
 
+    .login-titulo { font-family: var(--f-display); font-size: 22px; color: var(--verde-950); margin: 0 0 4px; }
+    .login-sub { font-size: 14px; color: var(--texto-suave); margin: 0 0 22px; line-height: 1.5; }
+
+    /* ---- Campos ---- */
     .campo { margin-bottom: 16px; }
-
-    /* Pisa el font-size/padding de .campo input de 02-base.css (14.5px):
-       por debajo de 16px, iOS Safari hace zoom automático al enfocar el
-       campo. También sube la altura táctil a ~44px. */
+    .campo label { display: block; font-size: 13px; font-weight: 600; color: var(--tinta-700, var(--texto)); margin-bottom: 6px; }
+    /* 16px: por debajo, iOS hace zoom al enfocar. */
     .campo input {
+      width: 100%;
       font-size: 16px;
-      padding: 13px;
+      padding: 13px 14px;
+      border: 1.5px solid var(--borde);
+      border-radius: var(--radio, 12px);
+      background: var(--superficie-2, var(--fondo));
+      color: var(--texto);
+      font-family: var(--f-cuerpo);
+      transition: border-color .15s ease, background .15s ease;
     }
+    .campo input:focus { border-color: var(--verde-600); background: var(--superficie); outline: none; box-shadow: 0 0 0 4px rgba(20,108,70,.12); }
 
-    .campo input:focus {
-      border-color: var(--verde-950);
-      background: var(--superficie);
-    }
-
-    .campo input:focus-visible {
-      outline: 2px solid var(--verde-vivo-texto);
-      outline-offset: 2px;
-    }
-
-    /* Ojito para mostrar/ocultar la contraseña */
     .campo-clave { position: relative; }
-    .campo-clave input { padding-right: 48px; width: 100%; box-sizing: border-box; }
+    .campo-clave input { padding-right: 48px; }
     .btn-ojo {
-      position: absolute;
-      top: 0;
-      right: 0;
-      height: 100%;
-      width: 44px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: none;
-      border: none;
-      color: var(--tinta-500);
-      cursor: pointer;
+      position: absolute; top: 0; right: 0; height: 100%; width: 46px;
+      display: flex; align-items: center; justify-content: center;
+      background: none; border: none; color: var(--tinta-500, #6B7A72); cursor: pointer;
       border-radius: var(--radio);
     }
     .btn-ojo:hover { color: var(--verde-950); }
-    .btn-ojo:focus-visible { outline: 2px solid var(--verde-vivo-texto); outline-offset: -2px; }
+    .btn-ojo:focus-visible { outline: 2px solid var(--verde-600); outline-offset: -2px; }
 
     .campo .ayuda {
-      font-size: 12px;
-      color: var(--texto-suave);
-      margin-top: 6px;
+      font-size: 12.5px; color: var(--texto-suave); margin-top: 8px; line-height: 1.5;
+      background: var(--superficie-2, var(--fondo)); border-radius: 10px; padding: 9px 11px;
     }
 
+    /* ---- Botones ---- */
     .btn {
-      width: 100%;
-      min-height: 44px;
-      padding: 13px 16px;
-      font-family: var(--f-cuerpo);
-      font-weight: 700;
-      font-size: 14.5px;
-      color: var(--verde-950);
-      background: var(--verde-vivo);
-      border: 1.5px solid var(--verde-vivo-texto);
-      border-radius: var(--radio);
-      cursor: pointer;
-      transition: background .15s ease;
+      width: 100%; min-height: 48px; padding: 13px 16px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-family: var(--f-cuerpo); font-weight: 700; font-size: 15px;
+      color: #fff; background: var(--verde-600);
+      border: 0; border-radius: var(--radio, 12px);
+      cursor: pointer; transition: background .15s ease, transform .1s ease;
     }
-
-    .btn:hover:not(:disabled) { background: var(--verde-vivo-hover); }
-    .btn:disabled { background: var(--tinta-200); color: var(--tinta-500); cursor: not-allowed; }
-    .btn:focus-visible { outline: 2px solid var(--verde-vivo-texto); outline-offset: 2px; }
+    .btn:hover:not(:disabled) { background: var(--verde-800); }
+    .btn:active:not(:disabled) { transform: scale(.99); }
+    .btn:disabled { background: var(--tinta-200, #D5DDD8); color: var(--tinta-500, #6B7A72); cursor: not-allowed; }
+    .btn:focus-visible { outline: 3px solid rgba(20,108,70,.35); outline-offset: 2px; }
 
     .btn-secundario {
-      width: 100%;
-      min-height: 44px;
-      padding: 11px 16px;
-      margin-top: 10px;
-      font-family: var(--f-cuerpo);
-      font-weight: 600;
-      font-size: 14px;
-      color: var(--verde-950);
-      background: var(--superficie);
-      border: 1px solid var(--borde);
-      border-radius: var(--radio);
-      cursor: pointer;
-      transition: background .15s ease;
+      width: 100%; min-height: 46px; padding: 11px 16px; margin-top: 10px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-family: var(--f-cuerpo); font-weight: 600; font-size: 14px;
+      color: var(--verde-950); background: var(--superficie);
+      border: 1.5px solid var(--borde); border-radius: var(--radio, 12px);
+      cursor: pointer; transition: background .15s ease, border-color .15s ease;
     }
-    .btn-secundario:hover { background: var(--fondo); }
-    .btn-secundario:focus-visible { outline: 2px solid var(--verde-vivo-texto); outline-offset: 2px; }
+    .btn-secundario:hover { background: var(--superficie-2, var(--fondo)); border-color: var(--verde-600); }
+    .btn-secundario:focus-visible { outline: 3px solid rgba(20,108,70,.35); outline-offset: 2px; }
 
-    .mensaje-error {
-      display: none;
-      background: #FBEAE9;
-      color: var(--error-texto);
-      border: 1px solid rgba(167, 41, 31, .2);
-      border-radius: var(--radio);
-      padding: 10px 12px;
-      font-size: 13.5px;
-      margin-bottom: 16px;
+    .btn-instalar {
+      width: 100%; margin-top: 14px; min-height: 52px;
+      display: flex; align-items: center; gap: 12px; text-align: left;
+      padding: 10px 14px; border-radius: var(--radio, 12px);
+      border: 1.5px dashed var(--verde-600); background: var(--verde-50, #E8F3EE);
+      color: var(--verde-950); font-family: var(--f-cuerpo); cursor: pointer;
     }
+    .btn-instalar[hidden] { display: none; }
+    .btn-instalar .ico { flex: 0 0 34px; height: 34px; border-radius: 10px; background: var(--verde-600); color: #fff; display: grid; place-items: center; }
+    .btn-instalar strong { display: block; font-size: 14px; }
+    .btn-instalar small { display: block; font-size: 12px; color: var(--texto-suave); margin-top: 1px; }
 
-    .mensaje-exito {
-      display: none;
-      background: var(--verde-100);
-      color: var(--verde-800);
-      border: 1px solid rgba(15, 79, 56, .2);
-      border-radius: var(--radio);
-      padding: 10px 12px;
-      font-size: 13.5px;
-      margin-bottom: 16px;
+    .mensaje-error, .mensaje-exito, .mensaje-info {
+      display: none; border-radius: var(--radio, 12px);
+      padding: 10px 12px; font-size: 13.5px; margin-bottom: 16px; line-height: 1.45;
     }
+    .mensaje-error { background: #FBEAE9; color: var(--error-texto); border: 1px solid rgba(167, 41, 31, .2); }
+    .mensaje-exito { background: var(--verde-100); color: var(--verde-800); border: 1px solid rgba(15, 79, 56, .2); }
 
     .spinner {
-      width: 14px;
-      height: 14px;
-      border: 2px solid rgba(255, 255, 255, .4);
-      border-top-color: #fff;
-      border-radius: 50%;
-      display: inline-block;
-      vertical-align: middle;
-      margin-right: 8px;
-      animation: girar .7s linear infinite;
+      width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff;
+      border-radius: 50%; display: inline-block; animation: girar .7s linear infinite;
     }
+    @keyframes girar { to { transform: rotate(360deg); } }
 
-    /* ---- Vista bloqueada por saldo ---- */
+    /* ---- Vista bloqueada ---- */
+    .bloqueo { text-align: center; }
     .bloqueo-icono {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      background: #FBEAE9;
-      color: var(--error-texto);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      width: 72px; height: 72px; border-radius: 50%;
+      background: #FBEAE9; color: var(--error-texto);
+      display: flex; align-items: center; justify-content: center;
       margin: 0 auto 16px;
-      font-size: 24px;
+      box-shadow: 0 0 0 8px rgba(167, 41, 31, .06);
     }
-
-    .bloqueo-titulo {
-      font-family: var(--f-display);
-      font-size: 18px;
-      color: var(--verde-950);
-      text-align: center;
-      margin: 0 0 8px;
+    .bloqueo-titulo { font-family: var(--f-display); font-size: 22px; color: var(--verde-950); margin: 0 0 6px; }
+    .bloqueo-texto { font-size: 14.5px; color: var(--texto-suave); line-height: 1.6; margin: 0 0 4px; }
+    .bloqueo-aviso {
+      margin: 18px 0 6px; padding: 14px 16px; border-radius: var(--radio, 12px);
+      background: #FFF4E5; border: 1px solid #FCD9A8; color: #8A4B00;
+      font-size: 14.5px; line-height: 1.5; text-align: left;
+      display: flex; gap: 10px; align-items: flex-start;
     }
-
-    .bloqueo-texto {
-      font-size: 14px;
-      color: var(--texto-suave);
-      text-align: center;
-      line-height: 1.6;
-      margin: 0 0 4px;
-    }
+    .bloqueo-aviso svg { flex: 0 0 20px; margin-top: 1px; }
 
     /* ---- Vista de notas ---- */
-    .notas-header {
-      margin-bottom: 20px;
+    .perfil {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
     }
-
-    .notas-header h2 {
-      font-family: var(--f-display);
-      font-size: 18px;
-      color: var(--verde-950);
-      margin: 0 0 4px;
+    .avatar {
+      width: 54px; height: 54px; border-radius: 50%; flex: 0 0 54px;
+      display: grid; place-items: center;
+      background: var(--verde-600); color: #fff;
+      font-family: var(--f-display); font-weight: 700; font-size: 19px; letter-spacing: .02em;
     }
-
-    .notas-header p {
-      font-size: 13px;
-      color: var(--texto-suave);
-      margin: 0;
-    }
-
+    .perfil-datos { flex: 1 1 180px; min-width: 0; }
+    .perfil-datos h2 { font-family: var(--f-display); font-size: 18px; color: var(--verde-950); margin: 0; line-height: 1.25; overflow-wrap: anywhere; }
+    .perfil-datos p { font-size: 13px; color: var(--texto-suave); margin: 3px 0 0; }
     .badge-al-dia {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: var(--verde-100);
-      color: var(--verde-800);
-      padding: 4px 10px;
-      border-radius: 100px;
-      font-size: 12px;
-      font-weight: 600;
-      margin-top: 8px;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--verde-100); color: var(--verde-800);
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
     }
 
-    /* Contiene cualquier desborde a la tabla misma (nunca a toda la
-       página) si algún nombre de materia no encuentra dónde partir. */
-    .tabla-notas-scroll {
-      width: 100%;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
+    .resumen {
+      display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 10px; margin-top: 18px;
     }
-
-    table.tabla-notas {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 8px;
+    .dato {
+      background: var(--superficie-2, var(--fondo)); border-radius: 14px; padding: 12px 12px 10px;
+      border: 1px solid var(--borde);
     }
+    .dato .valor { display: block; font-family: var(--f-display); font-weight: 700; font-size: 24px; line-height: 1.1; color: var(--verde-950); }
+    .dato .etiqueta { display: block; font-size: 11.5px; color: var(--texto-suave); margin-top: 3px; }
+    .dato.principal { background: var(--verde-950); border-color: var(--verde-950); }
+    .dato.principal .valor { color: #fff; font-size: 30px; }
+    .dato.principal .etiqueta { color: rgba(255,255,255,.75); }
+    .dato.ok .valor { color: var(--verde-600); }
+    .dato.mal .valor { color: var(--error-texto); }
 
-    .tabla-notas th, .tabla-notas td {
-      padding: 10px 8px;
-      text-align: left;
-      border-bottom: 1px solid var(--borde);
-      font-size: 13.5px;
-      overflow-wrap: break-word;
+    .seccion-titulo {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap;
+      margin: 24px 2px 10px;
     }
+    .seccion-titulo h3 { font-family: var(--f-display); font-size: 16px; color: var(--verde-950); margin: 0; }
+    .seccion-titulo small { font-size: 12px; color: var(--texto-tenue, var(--texto-suave)); }
 
-    .tabla-notas td:nth-child(2), .tabla-notas td:nth-child(3),
-    .tabla-notas th:nth-child(2), .tabla-notas th:nth-child(3) {
-      white-space: nowrap;
+    .materias { display: grid; grid-template-columns: 1fr; gap: 10px; }
+    .materia {
+      background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px;
+      overflow: hidden; transition: border-color .15s ease, box-shadow .15s ease;
     }
-
-    .tabla-notas th {
-      background: var(--fondo);
-      color: var(--tinta-700);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: .05em;
+    .materia[open] { border-color: var(--verde-600); box-shadow: var(--sombra-1, 0 2px 8px rgba(0,0,0,.05)); }
+    .materia summary {
+      list-style: none; cursor: pointer;
+      display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center;
+      padding: 14px 14px 12px 16px;
+      border-left: 4px solid var(--color-estado, var(--borde));
     }
+    .materia summary::-webkit-details-marker { display: none; }
+    .materia summary:focus-visible { outline: 3px solid rgba(20,108,70,.35); outline-offset: -3px; }
+    .materia .nombre { font-weight: 700; font-size: 14.5px; line-height: 1.3; color: var(--texto); overflow-wrap: anywhere; }
+    .materia .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--texto-suave); }
+    .materia .codigo { font-family: var(--f-datos); }
+    .nota-grande { text-align: right; }
+    .nota-grande .num { display: block; font-family: var(--f-display); font-weight: 700; font-size: 26px; line-height: 1; color: var(--color-estado, var(--texto-suave)); }
+    .nota-grande .de { font-size: 11px; color: var(--texto-tenue, var(--texto-suave)); }
 
-    .tabla-notas tr:last-child td { border-bottom: none; }
+    .barra { height: 6px; background: var(--superficie-2, var(--fondo)); border-radius: 99px; overflow: hidden; margin-top: 8px; grid-column: 1 / -1; }
+    .barra span { display: block; height: 100%; border-radius: 99px; background: var(--color-estado, var(--borde)); }
 
-    .pill {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 100px;
-      font-size: 11.5px;
-      font-weight: 600;
-    }
+    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .pill-arrastre { background: #EDE7FB; color: #4B2E9A; }
 
-    .pill-arrastre {
-      background: var(--verde-100);
-      color: var(--verde-800);
-      margin-left: 6px;
-      font-size: 10px;
-    }
+    .detalle { padding: 4px 16px 16px; border-top: 1px dashed var(--borde); }
+    .detalle-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+    .trim { background: var(--superficie-2, var(--fondo)); border-radius: 12px; padding: 10px 12px; }
+    .trim h4 { margin: 0 0 6px; font-size: 12.5px; color: var(--verde-950); display: flex; justify-content: space-between; }
+    .trim h4 span { font-family: var(--f-datos); }
+    .trim dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 12.5px; }
+    .trim dt { color: var(--texto-suave); }
+    .trim dd { margin: 0; text-align: right; font-family: var(--f-datos); font-weight: 600; }
+    .detalle-pie { font-size: 12.5px; color: var(--texto-suave); margin: 10px 0 0; line-height: 1.5; }
 
-    .promedio-final {
-      margin-top: 16px;
-      padding-top: 16px;
-      border-top: 2px solid var(--verde-950);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .promedio-final .etiqueta {
-      font-size: 13px;
-      color: var(--texto-suave);
-      font-weight: 500;
-    }
-
-    .promedio-final .valor {
-      font-family: var(--f-display);
-      font-size: 24px;
-      font-weight: 700;
-      color: var(--verde-950);
-    }
+    .actualizado { font-size: 12px; color: var(--texto-suave); text-align: center; margin: 16px 0 0; }
 
     .oculto { display: none !important; }
 
     /* ---- Cambiar contraseña ---- */
     .enlace-clave {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 100%;
-      min-height: 44px;
-      background: none;
-      border: none;
-      color: var(--tinta-500);
-      font-size: 12.5px;
-      text-decoration: underline;
-      cursor: pointer;
-      text-align: center;
-      margin-top: 14px;
-      padding: 4px;
-      font-family: var(--f-cuerpo);
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; min-height: 44px; background: none; border: none;
+      color: var(--tinta-500, #6B7A72); font-size: 13px; text-decoration: underline;
+      cursor: pointer; margin-top: 6px; padding: 4px; font-family: var(--f-cuerpo);
     }
-    .enlace-clave:hover { color: var(--verde-vivo-texto); }
-    .enlace-clave:focus-visible { outline: 2px solid var(--verde-vivo-texto); outline-offset: 2px; border-radius: var(--r-xs); }
+    .enlace-clave:hover { color: var(--verde-600); }
+    .enlace-clave:focus-visible { outline: 2px solid var(--verde-600); outline-offset: 2px; border-radius: var(--r-xs); }
+    .panel-clave { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--borde); }
+    .panel-clave h3 { font-size: 14px; color: var(--verde-950); margin: 0 0 12px; }
 
-    .panel-clave {
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid var(--borde);
+    .pie-nota { text-align: center; font-size: 12.5px; color: var(--texto-suave); margin-top: 22px; line-height: 1.5; }
+
+    /* ---- PC: notas en 2 columnas ---- */
+    @media (min-width: 760px) {
+      .contenedor { padding-top: 40px; }
+      .materias { grid-template-columns: 1fr 1fr; align-items: start; }
+      .tarjeta { padding: 32px; }
     }
-
-    .panel-clave h3 {
-      font-size: 13.5px;
-      color: var(--verde-950);
-      margin: 0 0 12px;
+    @media (min-width: 1000px) {
+      .contenedor.ancho { max-width: 980px; }
     }
-
-    .pie-nota {
-      text-align: center;
-      font-size: 12px;
-      color: var(--texto-suave);
-      margin-top: 20px;
+    @media (max-width: 560px) {
+      .perfil .badge-al-dia { margin-left: 68px; }
+      .resumen { grid-template-columns: 1fr 1fr 1fr; }
+      .dato.principal { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; }
+      .dato.principal .etiqueta { margin: 0; font-size: 13px; }
     }
-
-    /* En 320-375px cada px de ancho cuenta, sobre todo para la tabla
-       de notas (3 columnas): se libera espacio bajando el padding
-       exterior en vez de reducir el de la tabla. */
-    @media (max-width: 420px) {
-      body { padding: 16px; }
+    @media (max-width: 380px) {
       .tarjeta { padding: 20px; }
-      .tabla-notas th, .tabla-notas td { padding: 8px 6px; font-size: 12.5px; }
+      .dato .valor { font-size: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
 
 <body>
 
-  <div class="contenedor">
-    <div class="marca">
-      <div class="sello">
-        <img src="assets/img/teslavi.jpg" alt="Logo TESLAVI" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;">
+  <div class="contenedor" id="contenedorEst">
+    <header class="marca">
+      <img src="assets/img/teslavi.jpg" alt="Logo TESLAVI">
+      <div>
+        <h1>TESLAVI</h1>
+        <p>Portal del Estudiante</p>
       </div>
-      <h1>TESLAVI</h1>
-      <p>Portal del Estudiante — Mis Notas</p>
-    </div>
+      <span class="estado-red" id="estadoRed" role="status"><span class="punto"></span><span id="estadoRedTxt">En línea</span></span>
+    </header>
 
     <div class="tarjeta">
 
       <!-- VISTA: LOGIN -->
       <div id="vistaLoginEst">
+        <h2 class="login-titulo">Mis notas</h2>
+        <p class="login-sub">Entrá con tu carnet para ver tus calificaciones del semestre.</p>
         <div class="mensaje-error" id="mensajeError" role="alert"></div>
         <form id="formLoginEstudiante" novalidate>
           <div class="campo">
@@ -446,30 +379,75 @@
               <input type="password" id="passInput" autocomplete="current-password" required placeholder="Tu carnet + teslavi">
               <button type="button" class="btn-ojo" data-ojo="passInput" aria-label="Mostrar contraseña"></button>
             </div>
-            <div class="ayuda">Tu contraseña es el número de tu carnet (sin extensión ni complemento) seguido de "teslavi". Ejemplo: si tu carnet es 10695420, tu contraseña es <strong>10695420teslavi</strong>.</div>
+            <div class="ayuda">Tu contraseña es tu número de carnet seguido de <strong>teslavi</strong>.<br>Ejemplo: carnet 10695420 → <strong>10695420teslavi</strong></div>
           </div>
           <button type="submit" class="btn" id="btnEntrar">
             <span class="spinner oculto" id="spinnerLogin"></span>
             <span id="txtBtnEntrar">Ver mis notas</span>
           </button>
         </form>
+
+        <button type="button" class="btn-instalar" data-pwa-instalar hidden onclick="window.TeslaviPWA && window.TeslaviPWA.instalar()">
+          <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+          <span><strong>Descargar la app</strong><small>Instalala en tu celular o computadora y entrá más rápido</small></span>
+        </button>
       </div>
 
       <!-- VISTA: BLOQUEADO POR SALDO -->
-      <div id="vistaBloqueoEst" class="oculto">
-        <div class="bloqueo-icono"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+      <div id="vistaBloqueoEst" class="oculto bloqueo">
+        <div class="bloqueo-icono"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
         <h2 class="bloqueo-titulo">Tu nota está bloqueada</h2>
         <p class="bloqueo-texto" id="bloqueoNombreEst"></p>
-        <p class="bloqueo-texto">Tenés pagos pendientes.</p>
-        <p class="bloqueo-texto"><strong>Pase por Administración para regularizar su situación.</strong></p>
+        <div class="bloqueo-aviso">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Tenés pagos pendientes. <strong>Pase por Administración para regularizar su situación.</strong></span>
+        </div>
         <div id="notifBloqueoEst"></div>
         <button type="button" class="btn-secundario" onclick="window.cerrarSesionEstudiante()">Volver</button>
+      </div>
+
+      <!-- VISTA: NOTAS -->
+      <div id="vistaNotasEst" class="oculto">
+        <div id="bannerFaltanDatos" class="oculto" style="background:#FFF3E0; color:#8A4B00; border:1px solid #FCD9A8; padding:12px; border-radius:12px; font-size:13px; margin-bottom:16px; line-height:1.4; display:flex; justify-content:space-between; align-items:center; gap: 12px; flex-wrap: wrap;">
+          <div>
+            <strong>¡Atención!</strong> Te faltan algunos datos personales en el sistema. Pasa por Administración o envíalos por WhatsApp.
+          </div>
+          <a id="btnWhatsappDatos" href="#" target="_blank" rel="noopener" class="btn" style="width:auto; min-height:auto; padding:8px 12px; background:#25D366; margin:0; font-size: 13px; text-decoration:none;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.031 0C5.385 0 0 5.388 0 12.035c0 2.124.553 4.195 1.604 6.02L.031 23.996l6.096-1.597A11.96 11.96 0 0 0 12.031 24c6.643 0 12.03-5.388 12.03-12.035C24.06 5.388 18.674 0 12.031 0zM12.031 21.98c-1.802 0-3.565-.483-5.111-1.401l-.367-.217-3.797.995.996-3.702-.238-.379A9.972 9.972 0 0 1 2.02 12.034c0-5.526 4.498-10.024 10.012-10.024 5.514 0 10.01 4.498 10.01 10.024 0 5.526-4.496 10.024-10.01 10.024zm5.5-7.514c-.302-.15-1.786-.882-2.062-.983-.277-.1-.479-.15-.68.151-.202.301-.782.982-.958 1.183-.176.202-.352.227-.654.076-1.353-.68-2.39-1.346-3.21-2.584-.213-.324.21-.303.497-.878.076-.151.038-.277-.038-.427-.076-.151-.68-1.637-.932-2.242-.244-.588-.493-.507-.68-.517-.176-.01-.378-.01-.58-.01-.202 0-.528.076-.805.378-.277.302-1.057 1.033-1.057 2.518 0 1.485 1.082 2.92 1.233 3.12.15.202 2.128 3.247 5.155 4.551 1.956.84 2.658.746 3.16.634.545-.122 1.785-.73 2.037-1.436.252-.705.252-1.31.176-1.436-.076-.126-.277-.202-.58-.352z"/></svg> Enviar mis datos
+          </a>
+        </div>
+
+        <div class="perfil">
+          <div class="avatar" id="avatarEst" aria-hidden="true">—</div>
+          <div class="perfil-datos">
+            <h2 id="notasNombreEst">—</h2>
+            <p id="notasDatosEst">—</p>
+          </div>
+          <span class="badge-al-dia"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Al día con tus pagos</span>
+        </div>
+
+        <div class="resumen">
+          <div class="dato principal"><span class="valor" id="promedioFinalEst">—</span><span class="etiqueta">Promedio</span></div>
+          <div class="dato ok"><span class="valor" id="statAprobadas">0</span><span class="etiqueta">Aprobadas</span></div>
+          <div class="dato mal"><span class="valor" id="statReprobadas">0</span><span class="etiqueta">Reprobadas</span></div>
+          <div class="dato"><span class="valor" id="statSinEval">0</span><span class="etiqueta">Sin evaluar</span></div>
+        </div>
+
+        <div class="seccion-titulo">
+          <h3>Mis materias</h3>
+          <small>Tocá una materia para ver el detalle · Aprueba con 61</small>
+        </div>
+        <div class="materias" id="listaMateriasEst"></div>
+
+        <p class="actualizado" id="notasActualizado"></p>
+        <div id="notifNotasEst"></div>
+        <button type="button" class="btn-secundario" onclick="window.cerrarSesionEstudiante()">Cerrar sesión</button>
       </div>
 
       <!-- ZONA: CAMBIAR CONTRASEÑA — visible después de iniciar sesión,
            tanto si puede ver notas como si está bloqueado por saldo. -->
       <div id="zonaClaveEst" class="oculto">
-        <button type="button" class="enlace-clave" id="btnToggleClave" aria-expanded="false" aria-controls="panelClaveEst" onclick="window.toggleFormClave()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px; margin-right:3px;" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>Cambiar mi contraseña</button>
+        <button type="button" class="enlace-clave" id="btnToggleClave" aria-expanded="false" aria-controls="panelClaveEst" onclick="window.toggleFormClave()"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>Cambiar mi contraseña</button>
         <div id="panelClaveEst" class="panel-clave oculto">
           <h3>Nueva contraseña</h3>
           <div class="mensaje-error" id="mensajeErrorClave" role="alert"></div>
@@ -490,42 +468,6 @@
           </div>
           <button type="button" class="btn" id="btnGuardarClave" onclick="window.guardarNuevaClave()">Guardar nueva contraseña</button>
         </div>
-      </div>
-
-
-      <!-- VISTA: NOTAS -->
-      <div id="vistaNotasEst" class="oculto">
-        <div id="bannerFaltanDatos" class="oculto" style="background:#FFF3E0; color:#D97706; border:1px solid #FCD9A8; padding:12px; border-radius:var(--radio); font-size:13px; margin-bottom:16px; line-height:1.4; display:flex; justify-content:space-between; align-items:center; gap: 12px; flex-wrap: wrap;">
-          <div>
-            <strong>¡Atención!</strong> Te faltan algunos datos personales en el sistema. Pasa por Administración o envíalos por WhatsApp.
-          </div>
-          <a id="btnWhatsappDatos" href="#" target="_blank" class="btn" style="width:auto; min-height:auto; display:inline-flex; align-items:center; padding:8px 12px; background:#25D366; margin:0; font-size: 13px; text-decoration:none;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="margin-right:6px;"><path d="M12.031 0C5.385 0 0 5.388 0 12.035c0 2.124.553 4.195 1.604 6.02L.031 23.996l6.096-1.597A11.96 11.96 0 0 0 12.031 24c6.643 0 12.03-5.388 12.03-12.035C24.06 5.388 18.674 0 12.031 0zM12.031 21.98c-1.802 0-3.565-.483-5.111-1.401l-.367-.217-3.797.995.996-3.702-.238-.379A9.972 9.972 0 0 1 2.02 12.034c0-5.526 4.498-10.024 10.012-10.024 5.514 0 10.01 4.498 10.01 10.024 0 5.526-4.496 10.024-10.01 10.024zm5.5-7.514c-.302-.15-1.786-.882-2.062-.983-.277-.1-.479-.15-.68.151-.202.301-.782.982-.958 1.183-.176.202-.352.227-.654.076-1.353-.68-2.39-1.346-3.21-2.584-.213-.324.21-.303.497-.878.076-.151.038-.277-.038-.427-.076-.151-.68-1.637-.932-2.242-.244-.588-.493-.507-.68-.517-.176-.01-.378-.01-.58-.01-.202 0-.528.076-.805.378-.277.302-1.057 1.033-1.057 2.518 0 1.485 1.082 2.92 1.233 3.12.15.202 2.128 3.247 5.155 4.551 1.956.84 2.658.746 3.16.634.545-.122 1.785-.73 2.037-1.436.252-.705.252-1.31.176-1.436-.076-.126-.277-.202-.58-.352z"/></svg> Enviar mis datos
-          </a>
-        </div>
-        <div class="notas-header">
-          <h2 id="notasNombreEst">—</h2>
-          <p id="notasDatosEst">—</p>
-          <span class="badge-al-dia"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Al día con tus pagos</span>
-        </div>
-        <div class="tabla-notas-scroll">
-          <table class="tabla-notas">
-            <thead>
-              <tr>
-                <th>Materia</th>
-                <th style="text-align:center;">Nota</th>
-                <th style="text-align:center;">Estado</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyNotasEst"></tbody>
-          </table>
-        </div>
-        <div class="promedio-final">
-          <span class="etiqueta">Promedio final</span>
-          <span class="valor" id="promedioFinalEst">—</span>
-        </div>
-        <div id="notifNotasEst"></div>
-        <button type="button" class="btn-secundario" onclick="window.cerrarSesionEstudiante()">Cerrar sesión</button>
       </div>
 
     </div>
@@ -607,6 +549,8 @@
       ['vistaLoginEst', 'vistaBloqueoEst', 'vistaNotasEst'].forEach(v => {
         document.getElementById(v).classList.toggle('oculto', v !== id);
       });
+      document.getElementById('contenedorEst').classList.toggle('ancho', id === 'vistaNotasEst');
+      window.scrollTo(0, 0);
     }
 
     function mostrarError(texto) {
@@ -670,6 +614,7 @@
         if (error) throw error;
 
         window.estudianteSesionActual.password_custom = nueva1;
+        actualizarClaveGuardada(nueva1);
         document.getElementById('claveNueva1').value = '';
         document.getElementById('claveNueva2').value = '';
         okBox.textContent = 'Contraseña actualizada. La próxima vez usá esta nueva.';
@@ -735,30 +680,53 @@
       txt.textContent = 'Verificando...';
 
       try {
-        const { data: candidatos, error } = await supabaseClient
-          .from('estudiantes')
-          .select('id, nombres, apellidos, ci, semestre, turno, calificaciones, asistencias, materias_arrastre, estado_financiero, password_custom')
-          .like('ci', `%${ci}%`);
+        // Con internet se consulta la base. Si no hay red (o falla), se usa
+        // la copia guardada en este teléfono la última vez que entró.
+        let est = null;
+        let guardado = null;
+        try {
+          // Sin red no se espera a los reintentos de la librería (~7 s):
+          // se va directo a la copia guardada.
+          if (navigator.onLine === false) throw new Error('sin-internet');
+          const { data: candidatos, error } = await supabaseClient
+            .from('estudiantes')
+            .select('id, nombres, apellidos, ci, semestre, turno, calificaciones, asistencias, materias_arrastre, estado_financiero, password_custom')
+            .like('ci', `%${ci}%`);
+          if (error) throw error;
+          est = (candidatos || []).find(c => soloNumeroCi(c.ci) === ci) || null;
 
-        if (error) throw error;
-
-        const est = (candidatos || []).find(c => soloNumeroCi(c.ci) === ci) || null;
+          if (!window.cfgTrimestres) {
+            const { data: cfg } = await supabaseClient.from('config_trimestres').select('*').eq('id', 1).maybeSingle();
+            window.cfgTrimestres = cfg || { t1_inicio: null, t1_fin: null, t2_inicio: null, t2_fin: null };
+          }
+        } catch (errRed) {
+          guardado = leerGuardado();
+          if (guardado && guardado.ci === ci) {
+            est = guardado.est;
+            window.cfgTrimestres = guardado.cfg || {};
+          } else {
+            console.error(errRed);
+            mostrarError(navigator.onLine === false
+              ? 'Sin internet. La primera vez necesitás conexión para entrar; después vas a poder ver tus notas sin internet en este teléfono.'
+              : 'No se pudo verificar tus datos. Intentá de nuevo en un momento.');
+            return;
+          }
+        }
 
         if (!est) {
           mostrarError('No encontramos ese número de carnet. Verificá el dato o pasa por Administración.');
           return;
         }
 
-        if (!window.cfgTrimestres) {
-          const { data: cfg } = await supabaseClient.from('config_trimestres').select('*').eq('id', 1).maybeSingle();
-          window.cfgTrimestres = cfg || { t1_inicio: null, t1_fin: null, t2_inicio: null, t2_fin: null };
-        }
-
         // La clave por defecto (carnet + teslavi) siempre vale; si el
         // estudiante o Administración puso una propia, esa también vale.
-        const tieneClavePropia = est.password_custom && est.password_custom.trim().length > 0;
-        const passValida = passNormalizada === (ci + 'teslavi')
-          || (tieneClavePropia && pass === est.password_custom.trim());
+        let passValida = passNormalizada === (ci + 'teslavi');
+        if (!passValida && guardado) {
+          passValida = !!guardado.claveHash && (await hashClave(pass)) === guardado.claveHash;
+        } else if (!passValida) {
+          const tieneClavePropia = est.password_custom && est.password_custom.trim().length > 0;
+          passValida = !!(tieneClavePropia && pass === est.password_custom.trim());
+        }
 
         if (!passValida) {
           mostrarError(`Contraseña incorrecta. Tu contraseña es el número de tu carnet seguido de "teslavi" (ejemplo: ${ci}teslavi).`);
@@ -766,6 +734,9 @@
         }
 
         window.estudianteSesionActual = est;
+        window.estudianteDesdeGuardado = !!guardado;
+        if (!guardado && navigator.onLine !== false) await guardarParaSinInternet(ci, est);
+        pintarActualizado(guardado);
         document.getElementById('zonaClaveEst').classList.remove('oculto');
         try { localStorage.setItem('teslavi-ultimo-ci', ci); } catch (e) { }
 
@@ -784,7 +755,8 @@
         } else {
           // Verificar si faltan datos de contacto
           let contacto = null;
-          try {
+          if (guardado) contacto = { direccion: '-', correo: '-', telefono_secundario: '-' };
+          else try {
             const res = await supabaseClient
               .from('datos_contacto_estudiante')
               .select('*')
@@ -911,9 +883,87 @@
     }
     function fmtNum(n) { return (n == null || isNaN(n)) ? '0' : String(Math.round(Number(n))); }
 
+    /* ============================================================
+       SIN INTERNET — copia de las notas en este teléfono.
+       Se guarda cada vez que entra con internet. La contraseña propia
+       NO se guarda: solo una huella (SHA-256) para poder verificarla.
+       ============================================================ */
+    const CLAVE_GUARDADO = 'teslavi-est-sin-internet';
+    function leerGuardado() {
+      try { return JSON.parse(localStorage.getItem(CLAVE_GUARDADO) || 'null'); } catch (e) { return null; }
+    }
+    async function hashClave(texto) {
+      try {
+        const datos = new TextEncoder().encode('teslavi:' + String(texto).trim());
+        const h = await crypto.subtle.digest('SHA-256', datos);
+        return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch (e) { return null; }
+    }
+    async function guardarParaSinInternet(ci, est) {
+      try {
+        const copia = { ...est };
+        const propia = (est.password_custom || '').trim();
+        delete copia.password_custom;
+        localStorage.setItem(CLAVE_GUARDADO, JSON.stringify({
+          ci, est: copia, cfg: window.cfgTrimestres || {},
+          claveHash: propia ? await hashClave(propia) : null,
+          fecha: new Date().toISOString()
+        }));
+      } catch (e) { /* almacenamiento lleno o bloqueado */ }
+    }
+    async function actualizarClaveGuardada(nueva) {
+      const g = leerGuardado();
+      if (!g) return;
+      g.claveHash = await hashClave(nueva);
+      try { localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(g)); } catch (e) { }
+    }
+    function pintarActualizado(guardado) {
+      const el = document.getElementById('notasActualizado');
+      if (!el) return;
+      if (!guardado && navigator.onLine === false) guardado = leerGuardado();
+      if (guardado && guardado.fecha) {
+        const f = new Date(guardado.fecha);
+        el.textContent = `Sin internet · mostrando tus notas guardadas el ${f.toLocaleDateString('es-BO')} a las ${f.toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}`;
+      } else {
+        el.textContent = `Actualizado hoy a las ${new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })} · se guarda para verlo sin internet`;
+      }
+    }
+
+    /* Indicador En línea / Sin internet en la cabecera */
+    function pintarEstadoRed() {
+      const caja = document.getElementById('estadoRed');
+      if (!caja) return;
+      const sinRed = navigator.onLine === false;
+      caja.classList.toggle('sin-red', sinRed);
+      document.getElementById('estadoRedTxt').textContent = sinRed ? 'Sin internet' : 'En línea';
+    }
+    window.addEventListener('online', pintarEstadoRed);
+    window.addEventListener('offline', pintarEstadoRed);
+    pintarEstadoRed();
+
+    const escHtml = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function filaTrimestre(titulo, t, a, total) {
+      const v = x => fmtNum(x);
+      return `
+        <div class="trim">
+          <h4>${titulo} <span>${v(total)}/100</span></h4>
+          <dl>
+            <dt>Asistencia (${a.presentes}/${a.total})</dt><dd>${v(a.pts)}/20</dd>
+            <dt>Destreza</dt><dd>${v(t.destreza)}</dd>
+            <dt>Investigación</dt><dd>${v(t.investigacion)}</dd>
+            <dt>Prácticas</dt><dd>${v(t.practicas)}</dd>
+            <dt>Examen</dt><dd>${v(t.examen)}</dd>
+          </dl>
+        </div>`;
+    }
+
     function renderizarNotas(est) {
-      document.getElementById('notasNombreEst').textContent = `${est.apellidos} ${est.nombres}`;
+      const nombreCompleto = `${est.apellidos} ${est.nombres}`;
+      document.getElementById('notasNombreEst').textContent = nombreCompleto;
       document.getElementById('notasDatosEst').textContent = `CI: ${est.ci} · ${est.semestre}° Semestre · Turno ${est.turno}`;
+      const iniciales = ((est.nombres || '').trim()[0] || '') + ((est.apellidos || '').trim()[0] || '');
+      document.getElementById('avatarEst').textContent = iniciales.toUpperCase() || '—';
 
       const planSem = planEstudios[parseInt(est.semestre) - 1];
       let materiasMostrar = planSem ? [...planSem.materias] : [];
@@ -927,34 +977,60 @@
         });
       }
 
-      let sumProm = 0;
-      let countMaterias = 0;
+      let sumProm = 0, countMaterias = 0, aprobadas = 0, reprobadas = 0, sinEvaluar = 0;
 
-      const tbody = document.getElementById('tbodyNotasEst');
-      tbody.innerHTML = materiasMostrar.map(mat => {
+      const lista = document.getElementById('listaMateriasEst');
+      lista.innerHTML = materiasMostrar.map(mat => {
         const r = calcularNotaMateria(est, mat.codigo, window.cfgTrimestres);
         const final = r.notaFinal;
         const sinEval = r.sinEvaluar;
 
-        if (!sinEval) { sumProm += final; countMaterias++; }
+        if (sinEval) sinEvaluar++;
+        else {
+          sumProm += final; countMaterias++;
+          if (r.aprobado) aprobadas++; else reprobadas++;
+        }
 
-        const notaStr = sinEval ? '—' : fmtNum(final);
+        const color = sinEval ? 'var(--tinta-300, #B8C4BD)' : (r.aprobado ? 'var(--verde-600)' : 'var(--error-texto)');
         const estadoStr = sinEval ? 'Sin evaluar' : (r.aprobado ? 'Aprobado' : 'Reprobado');
-        const bg = sinEval ? 'var(--fondo)' : (r.aprobado ? 'var(--verde-100)' : '#FBEAE9');
-        const color = sinEval ? 'var(--texto-suave)' : (r.aprobado ? 'var(--verde-800)' : 'var(--error-texto)');
-        const badgeArrastre = mat.isArrastre ? `<span class="pill pill-arrastre">Arrastre${mat.turnoArrastre ? ' · ' + mat.turnoArrastre : ''}</span>` : '';
+        const pillBg = sinEval ? 'var(--superficie-2, var(--fondo))' : (r.aprobado ? 'var(--verde-100)' : '#FBEAE9');
+        const pillColor = sinEval ? 'var(--texto-suave)' : (r.aprobado ? 'var(--verde-800)' : 'var(--error-texto)');
+        const ancho = sinEval ? 0 : Math.max(0, Math.min(100, final));
+        const arrastre = mat.isArrastre ? `<span class="pill pill-arrastre">Arrastre${mat.turnoArrastre ? ' · ' + escHtml(mat.turnoArrastre) : ''}</span>` : '';
+        const rec = r.n.recuperatorio;
 
         return `
-          <tr>
-            <td>${mat.nombre}${badgeArrastre}</td>
-            <td style="text-align:center; font-family:var(--f-datos); font-weight:600;">${notaStr}</td>
-            <td style="text-align:center;"><span class="pill" style="background:${bg}; color:${color};">${estadoStr}</span></td>
-          </tr>
-        `;
-      }).join('');
+          <details class="materia" style="--color-estado:${color}">
+            <summary>
+              <div>
+                <div class="nombre">${escHtml(mat.nombre)}</div>
+                <div class="meta">
+                  <span class="codigo">${escHtml(mat.codigo)}</span>
+                  <span class="pill" style="background:${pillBg}; color:${pillColor};">${estadoStr}</span>
+                  ${arrastre}
+                </div>
+              </div>
+              <div class="nota-grande">
+                <span class="num">${sinEval ? '—' : fmtNum(final)}</span>
+                <span class="de">de 100</span>
+              </div>
+              <div class="barra" aria-hidden="true"><span style="width:${ancho}%"></span></div>
+            </summary>
+            <div class="detalle">
+              <div class="detalle-grid">
+                ${filaTrimestre('1er Trimestre', r.n.t1, r.a1, r.t1total)}
+                ${filaTrimestre('2do Trimestre', r.n.t2, r.a2, r.t2total)}
+              </div>
+              <p class="detalle-pie">Promedio de los dos trimestres: <strong>${fmtNum(r.semestral)}</strong>${(rec !== null && rec !== undefined && rec !== '') ? ` · Recuperatorio: <strong>${fmtNum(rec)}</strong> (la nota final con recuperatorio aprobado queda en 61)` : ''}</p>
+            </div>
+          </details>`;
+      }).join('') || '<p class="bloqueo-texto">No hay materias cargadas para tu semestre.</p>';
 
       const promedio = countMaterias > 0 ? Math.round(sumProm / countMaterias) : '—';
       document.getElementById('promedioFinalEst').textContent = promedio;
+      document.getElementById('statAprobadas').textContent = aprobadas;
+      document.getElementById('statReprobadas').textContent = reprobadas;
+      document.getElementById('statSinEval').textContent = sinEvaluar;
     }
   </script>
 
