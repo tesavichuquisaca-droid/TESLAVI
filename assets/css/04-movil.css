@@ -54,11 +54,41 @@
   .tabs-container { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .tabs-container::-webkit-scrollbar { display: none; }
 
-  /* Tarjetas de resumen (KPIs) en 2 columnas */
-  .kpi-grid, .stats-grid, .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  /* ---- Dashboard Financiero: tarjetas de montos ----
+     2 columnas, ícono arriba y el monto con todo el ancho (antes el
+     ícono le robaba lugar y el monto se cortaba: "Bs 7.220…"). */
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; margin-top: 16px !important; }
+  .stat-card { flex-direction: column; align-items: flex-start !important; gap: 10px !important; padding: 14px !important; min-width: 0; }
+  .stat-card:hover { transform: none; }
+  .stat-icon { width: 36px !important; height: 36px !important; border-radius: 10px !important; }
+  .stat-icon svg { width: 18px; height: 18px; }
+  .stat-content { min-width: 0; width: 100%; gap: 2px !important; }
+  .stat-value { font-size: clamp(16px, 4.6vw, 20px) !important; overflow-wrap: anywhere; line-height: 1.15 !important; }
+  .stat-label { font-size: 12px !important; line-height: 1.3; }
 
-  /* Gráficos que no se salgan */
-  canvas { max-width: 100% !important; height: auto !important; }
+  /* ---- Inicio y Estadísticas: números grandes en 2 columnas ---- */
+  .seccion [style*="repeat(auto-fit, minmax(200px, 1fr))"],
+  .seccion [style*="repeat(auto-fit, minmax(150px, 1fr))"],
+  .seccion [style*="repeat(4,1fr)"],
+  .seccion [style*="repeat(4, 1fr)"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .seccion [style*="repeat(auto-fit, minmax(200px, 1fr))"] > div:last-child:nth-child(odd),
+  .seccion [style*="repeat(4,1fr)"] > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .seccion [style*="repeat(auto-fit, minmax(200px, 1fr))"] > div {
+    padding: 14px !important;
+    min-width: 0;
+  }
+  .seccion [style*="repeat(auto-fit, minmax(200px, 1fr))"] > div > div[style*="font-size: 36px"] { font-size: 28px !important; }
+  .seccion [style*="repeat(auto-fit, minmax(200px, 1fr))"] > div > div:first-child { font-size: 11px !important; letter-spacing: .03em !important; }
+
+  /* ---- Gráficos: que no se salgan ni queden gigantes ---- */
+  canvas { max-width: 100% !important; }
+  #chartAsistencia { max-height: 260px !important; margin: 0 auto; }
+
+  /* Bloques con mucho relleno en celular */
+  .form-card { padding: 18px; }
 
   /* Tablas "matriz" (muchas columnas): scroll lateral con el
      nombre del estudiante fijo a la izquierda */
@@ -168,8 +198,10 @@
   table.tabla-tarjetas > tbody > tr { position: relative !important; }
   table.tabla-tarjetas > tbody > tr > td.td-numero {
     position: absolute !important;
-    top: 10px; right: 12px;
+    top: 10px !important; right: 12px !important; left: auto !important; bottom: auto !important;
     width: auto !important;
+    display: inline-flex !important;
+    gap: 2px;
     padding: 0 !important;
     border: 0 !important;
     font-size: 11.5px;
@@ -192,6 +224,38 @@
   table.tabla-tarjetas > tbody > tr > td.td-botones::before { flex: none; max-width: none; }
   table.tabla-tarjetas > tbody > tr > td.td-botones > * { max-width: none; display: flex; flex-wrap: wrap; gap: 6px; }
   table.tabla-tarjetas > tbody > tr > td.td-botones button { flex: 1 1 0; min-width: 0; }
+
+  /* Campos de texto dentro de la tarjeta: más anchos que los numéricos */
+  table.tabla-tarjetas > tbody > tr > td input[type=text],
+  table.tabla-tarjetas > tbody > tr > td input:not([type]),
+  table.tabla-tarjetas > tbody > tr > td input[type=date],
+  table.tabla-tarjetas > tbody > tr > td input[type=search] { width: 100% !important; text-align: left; }
+  table.tabla-tarjetas > tbody > tr > td:has(> input[type=text]),
+  table.tabla-tarjetas > tbody > tr > td:has(> input:not([type])) { }
+
+  /* Pie de tabla (ej. "Promedio de la clase"): tarjeta de resumen oscura */
+  table.tabla-tarjetas > tfoot,
+  table.tabla-tarjetas > tfoot > tr,
+  table.tabla-tarjetas > tfoot > tr > td,
+  table.tabla-tarjetas > tfoot > tr > th {
+    display: block !important; width: 100% !important; min-width: 0 !important;
+    position: static !important; white-space: normal !important; box-sizing: border-box;
+  }
+  table.tabla-tarjetas > tfoot > tr {
+    background: var(--verde-950, #04180F) !important; color: #fff !important;
+    border-radius: 14px; padding: 10px 14px !important; margin: 0 0 10px !important;
+  }
+  table.tabla-tarjetas > tfoot > tr > td,
+  table.tabla-tarjetas > tfoot > tr > th {
+    display: flex !important; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 6px 0 !important; border: 0 !important; border-bottom: 1px dashed rgba(255,255,255,.18) !important;
+    background: transparent !important; color: #fff !important; text-align: right !important; font-size: 14px;
+  }
+  table.tabla-tarjetas > tfoot > tr > *:last-child { border-bottom: 0 !important; }
+  table.tabla-tarjetas > tfoot > tr > *[data-label]::before {
+    content: attr(data-label); text-align: left; font-size: 12px; font-weight: 600; color: rgba(255,255,255,.7);
+  }
+  table.tabla-tarjetas > tfoot > tr > .td-titulo { display: block !important; text-align: left !important; font-weight: 700; padding-bottom: 8px !important; }
 
   /* Fila de "no hay datos" / colspan: centrada, sin etiqueta */
   table.tabla-tarjetas > tbody > tr > td[colspan] { justify-content: center; text-align: center !important; }

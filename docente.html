@@ -46,6 +46,7 @@
   <link rel="stylesheet" href="assets/css/03-componentes.css">
   <script src="assets/js/01-ui.js"></script>
   <script src="assets/js/02-pwa.js"></script>
+  <script src="assets/js/04-acceso.js"></script>
   <script src="assets/js/03-movil.js"></script>
 
   <style>
@@ -190,8 +191,8 @@
 
     <main class="panel-acceso">
       <div class="form-wrap">
-        <p class="form-eyebrow">Acceso al sistema</p>
-        <h2 class="form-titulo">Iniciar sesión</h2>
+        <div data-portales="docente"></div>
+        <h2 class="form-titulo">Portal Docente</h2>
         <p class="form-desc">Ingrese con el Carnet de Identidad y la contraseña asignados por administración.</p>
 
         <form id="formLoginDocente" novalidate>
@@ -214,8 +215,7 @@
 
         <div class="form-pie">
           <strong>Nota:</strong> su usuario es su Carnet de Identidad. Si olvidó su
-          contraseña, comuníquese con administración para su restablecimiento.<br><br>
-          ¿Es administrador? <a href="index.html" style="color: var(--verde-vivo-texto); font-weight: 600;">Ingrese por acá</a>.
+          contraseña, comuníquese con administración para su restablecimiento.
         </div>
       </div>
     </main>
@@ -601,17 +601,51 @@
 
       ponerCargando(true);
       try {
-        const { data, error } = await supabaseClient.from("docentes").select("*").eq("ci", ci).single();
+        let data = null, error = null, desdeGuardado = false;
+        if (navigator.onLine !== false) {
+          const pedido = supabaseClient.from("docentes").select("*").eq("ci", ci).single();
+          const lim = window.TeslaviAcceso ? await window.TeslaviAcceso.conLimite(pedido, 5000) : { ok: true, valor: await pedido };
+          if (lim.tardo) {
+            // Señal mala: si hay copia válida se entra con ella; si no, se sigue esperando.
+            const g = await window.TeslaviAcceso.verificarSinInternet('docente', ci, contrasena);
+            if (g && g.datos) error = { message: 'sin internet' };
+            else ({ data, error } = await pedido);
+          } else if (lim.ok) ({ data, error } = lim.valor);
+          else error = lim.error || { message: 'network' };
+        }
+        // SIN INTERNET (o se cortó): entrar con la copia guardada en este equipo
+        const sinRed = navigator.onLine === false || (error && /fetch|network|conexi|internet/i.test(error.message || ''));
+        if (sinRed) {
+          const g = window.TeslaviAcceso && await window.TeslaviAcceso.verificarSinInternet('docente', ci, contrasena);
+          if (!g || !g.datos) {
+            mostrarError("Sin internet. Para entrar sin conexión tenés que haber entrado antes con internet en este equipo (con la misma contraseña).");
+            return;
+          }
+          data = g.datos; error = null; desdeGuardado = true;
+        }
         if (error || !data) {
           mostrarError("Carnet de Identidad incorrecto o docente no registrado.");
           return;
         }
-        if (data.password_temporal !== contrasena) {
+        if (!desdeGuardado && data.password_temporal !== contrasena) {
+          if (window.TeslaviAcceso) window.TeslaviAcceso.olvidar('docente');
           mostrarError("Contraseña incorrecta.");
           return;
         }
         window.usuarioLogueado = data;
+        window.docenteSinInternet = desdeGuardado;
+        if (window.TeslaviAcceso) {
+          if (!desdeGuardado) {
+            const copia = { ...data }; delete copia.password_temporal;
+            await window.TeslaviAcceso.guardarSinInternet('docente', ci, contrasena, copia);
+            window.TeslaviAcceso.guardarEnNavegador(ci, contrasena, data.nombre_completo);
+          }
+          const casilla = formLoginDocente.querySelector('[name=recordarme]');
+          if (!casilla || casilla.checked) window.TeslaviAcceso.recordar('docente', ci, contrasena);
+          else window.TeslaviAcceso.olvidar('docente');
+        }
         mostrarPanelDocente();
+        if (desdeGuardado && window.toast) window.toast('Sin internet: se muestran los datos guardados. Para guardar notas o asistencia hace falta conexión.', 'info');
       } catch (err) {
         mostrarError(err.message || "Error al verificar docente.");
       } finally {
@@ -659,6 +693,7 @@
 
     document.getElementById("btnSalir").addEventListener("click", function () {
       window.usuarioLogueado = null;
+      if (window.TeslaviAcceso) window.TeslaviAcceso.olvidar('docente');
       vistaSistema.style.display = "none";
       vistaLogin.style.display = "grid";
       formLoginDocente.reset();
@@ -2389,6 +2424,20 @@
 
   </script>
 
+  <script>
+    // "Recordarme": casilla en el formulario y entrada automática.
+    (function () {
+      if (!window.TeslaviAcceso) return;
+      var form = document.getElementById('formLoginDocente');
+      window.TeslaviAcceso.casillaRecordar(form, 'docente');
+      var r = window.TeslaviAcceso.recordado('docente');
+      if (!r) return;
+      document.getElementById('ci').value = r.usuario;
+      document.getElementById('contrasena').value = r.clave;
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event('submit', { cancelable: true }));
+    })();
+  </script>
 </body>
 
 </html>

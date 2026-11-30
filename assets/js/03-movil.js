@@ -65,7 +65,23 @@
     var idxTitulo = -1;
     enc.some(function (h, i) { if (RE_TITULO.test(h)) { idxTitulo = i; return true; } return false; });
 
-    Array.prototype.forEach.call(tabla.tBodies, function (tb) {
+    var grupos = Array.prototype.slice.call(tabla.tBodies);
+    if (tabla.tFoot) {
+      // Pie (ej. "Promedio de la clase"): la 1ª celda es el título, el resto con etiqueta
+      Array.prototype.forEach.call(tabla.tFoot.rows, function (tr) {
+        var col = 0;
+        Array.prototype.forEach.call(tr.cells, function (c, i) {
+          var span = c.colSpan || 1;
+          if (i === 0) { c.classList.add('td-titulo'); c.removeAttribute('data-label'); }
+          else {
+            var h = enc[col] || '';
+            if (h && !RE_NUMERO.test(h)) c.setAttribute('data-label', h);
+          }
+          col += span;
+        });
+      });
+    }
+    grupos.forEach(function (tb) {
       Array.prototype.forEach.call(tb.rows, function (tr) {
         if (tr === filaEnc) return;
         var col = 0;

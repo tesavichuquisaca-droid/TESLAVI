@@ -17,7 +17,7 @@
    teléfonos descarguen la versión nueva.
    ============================================================ */
 
-const VERSION = 'teslavi-v3';
+const VERSION = 'teslavi-v4';
 const CACHE_APP = VERSION + '-app';
 const CACHE_CDN = VERSION + '-cdn';
 const CACHE_DATOS = 'teslavi-datos'; // sin versión: los datos sobreviven a actualizaciones
@@ -35,6 +35,7 @@ const ARCHIVOS_APP = [
   'assets/js/01-ui.js',
   'assets/js/02-pwa.js',
   'assets/js/03-movil.js',
+  'assets/js/04-acceso.js',
   'assets/img/teslavi.jpg',
   'assets/img/icon-192.png',
   'assets/img/icon-512.png',
@@ -123,6 +124,12 @@ async function datosRedPrimero(event) {
     if (guardado) {
       avisarClientes({ tipo: 'datos-sin-conexion' });
       return guardado;
+    }
+    // Sin red y sin copia: responder al instante con un error claro
+    // (si se deja fallar, la librería reintenta varios segundos).
+    if (self.navigator && self.navigator.onLine === false) {
+      return new Response(JSON.stringify({ code: 'OFFLINE', message: 'Sin internet y sin datos guardados para esta consulta', details: null, hint: null }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } });
     }
     throw err;
   }

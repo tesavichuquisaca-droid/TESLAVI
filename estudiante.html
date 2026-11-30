@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="assets/css/02-base.css">
   <script src="assets/js/01-ui.js"></script>
   <script src="assets/js/02-pwa.js"></script>
+  <script src="assets/js/04-acceso.js"></script>
 
   <style>
     /* ============================================================
@@ -365,18 +366,19 @@
 
       <!-- VISTA: LOGIN -->
       <div id="vistaLoginEst">
+        <div data-portales="estudiante"></div>
         <h2 class="login-titulo">Mis notas</h2>
         <p class="login-sub">Entrá con tu carnet para ver tus calificaciones del semestre.</p>
         <div class="mensaje-error" id="mensajeError" role="alert"></div>
         <form id="formLoginEstudiante" novalidate>
           <div class="campo">
             <label for="ciInput">Carnet de identidad (solo números)</label>
-            <input type="text" id="ciInput" inputmode="numeric" autocomplete="username" maxlength="15" required placeholder="Ej. 10695420">
+            <input type="text" id="ciInput" name="username" inputmode="numeric" autocomplete="username" maxlength="15" required placeholder="Ej. 10695420">
           </div>
           <div class="campo">
             <label for="passInput">Contraseña</label>
             <div class="campo-clave">
-              <input type="password" id="passInput" autocomplete="current-password" required placeholder="Tu carnet + teslavi">
+              <input type="password" id="passInput" name="password" autocomplete="current-password" required placeholder="Tu carnet + teslavi">
               <button type="button" class="btn-ojo" data-ojo="passInput" aria-label="Mostrar contraseña"></button>
             </div>
             <div class="ayuda">Tu contraseña es tu número de carnet seguido de <strong>teslavi</strong>.<br>Ejemplo: carnet 10695420 → <strong>10695420teslavi</strong></div>
@@ -565,6 +567,7 @@
 
     window.cerrarSesionEstudiante = function () {
       window.estudianteSesionActual = null;
+      if (window.TeslaviAcceso) window.TeslaviAcceso.olvidar('estudiante');
       document.getElementById('formLoginEstudiante').reset();
       window.ocultarClaves();
       document.getElementById('zonaClaveEst').classList.add('oculto');
@@ -688,10 +691,20 @@
           // Sin red no se espera a los reintentos de la librería (~7 s):
           // se va directo a la copia guardada.
           if (navigator.onLine === false) throw new Error('sin-internet');
-          const { data: candidatos, error } = await supabaseClient
+          const pedido = supabaseClient
             .from('estudiantes')
             .select('id, nombres, apellidos, ci, semestre, turno, calificaciones, asistencias, materias_arrastre, estado_financiero, password_custom')
             .like('ci', `%${ci}%`);
+          // Señal mala: si en 5 s no contesta y hay notas guardadas de este carnet, se usan.
+          let resp;
+          const lim = window.TeslaviAcceso ? await window.TeslaviAcceso.conLimite(pedido, 5000) : { ok: true, valor: await pedido };
+          if (lim.tardo) {
+            const g0 = leerGuardado();
+            if (g0 && g0.ci === ci) throw new Error('sin-internet');
+            resp = await pedido;
+          } else if (!lim.ok) throw lim.error;
+          else resp = lim.valor;
+          const { data: candidatos, error } = resp;
           if (error) throw error;
           est = (candidatos || []).find(c => soloNumeroCi(c.ci) === ci) || null;
 
@@ -729,12 +742,20 @@
         }
 
         if (!passValida) {
+          if (window.TeslaviAcceso) window.TeslaviAcceso.olvidar('estudiante'); // la clave recordada ya no sirve
           mostrarError(`Contraseña incorrecta. Tu contraseña es el número de tu carnet seguido de "teslavi" (ejemplo: ${ci}teslavi).`);
           return;
         }
 
         window.estudianteSesionActual = est;
         window.estudianteDesdeGuardado = !!guardado;
+        // "Recordarme en este dispositivo" + que el navegador ofrezca guardar la clave
+        if (window.TeslaviAcceso) {
+          const casilla = document.querySelector('#formLoginEstudiante [name=recordarme]');
+          if (!casilla || casilla.checked) window.TeslaviAcceso.recordar('estudiante', ci, pass);
+          else window.TeslaviAcceso.olvidar('estudiante');
+          if (!guardado) window.TeslaviAcceso.guardarEnNavegador(ci, pass, `${est.nombres} ${est.apellidos}`);
+        }
         if (!guardado && navigator.onLine !== false) await guardarParaSinInternet(ci, est);
         pintarActualizado(guardado);
         document.getElementById('zonaClaveEst').classList.remove('oculto');
@@ -1035,13 +1056,26 @@
   </script>
 
   <script>
-    // Recordar el último carnet usado en este teléfono (la contraseña no se guarda).
+    // Recordar el último carnet usado en este teléfono.
     (function () {
       try {
         var ci = localStorage.getItem('teslavi-ultimo-ci');
         var campo = document.getElementById('ciInput');
         if (ci && campo && !campo.value) campo.value = ci;
       } catch (e) { }
+    })();
+
+    // "Recordarme": casilla en el formulario y entrada automática.
+    (function () {
+      if (!window.TeslaviAcceso) return;
+      var form = document.getElementById('formLoginEstudiante');
+      window.TeslaviAcceso.casillaRecordar(form, 'estudiante');
+      var r = window.TeslaviAcceso.recordado('estudiante');
+      if (!r) return;
+      document.getElementById('ciInput').value = r.usuario;
+      document.getElementById('passInput').value = r.clave;
+      if (form.requestSubmit) form.requestSubmit();
+      else form.dispatchEvent(new Event('submit', { cancelable: true }));
     })();
   </script>
 </body>

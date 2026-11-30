@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="assets/css/03-componentes.css">
   <script src="assets/js/01-ui.js"></script>
   <script src="assets/js/02-pwa.js"></script>
+  <script src="assets/js/04-acceso.js"></script>
   <script src="assets/js/03-movil.js"></script>
 
   <style>
@@ -795,8 +796,8 @@
     <!-- ================= PANEL DERECHO: formulario de acceso ================= -->
     <main class="panel-acceso">
       <div class="form-wrap">
-        <p class="form-eyebrow">Acceso al sistema</p>
-        <h2 class="form-titulo">Iniciar sesión</h2>
+        <div data-portales="admin"></div>
+        <h2 class="form-titulo">Administración</h2>
         <p class="form-desc">Ingrese con las credenciales asignadas por administración.</p>
 
         <form id="formLogin" novalidate onsubmit="event.preventDefault(); window.manejarLogin(event);">
@@ -841,9 +842,7 @@
         <div class="form-pie">
           <strong>Nota:</strong> los usuarios son creados únicamente por administración.
           Si olvidó su contraseña o no puede ingresar, comuníquese con secretaría
-          para su restablecimiento.<br><br>
-          ¿Es docente? <a href="docente.html" style="color: var(--verde-vivo-texto); font-weight: 600;">Ingrese por
-            acá</a>.
+          para su restablecimiento.
         </div>
       </div>
     </main>
@@ -4184,11 +4183,21 @@
     };
 
     async function redirigirSegunRol(userId) {
-      const { data, error } = await supabaseClient
-        .from("users")
-        .select("role, name, activo")
-        .eq("id", userId)
-        .single();
+      // Perfil guardado en este equipo (para entrar sin internet o con
+      // señal mala: si el servidor no contesta en 5 s, se usa la copia).
+      const A = window.TeslaviAcceso;
+      const perfilGuardado = A ? A.leerPerfil(userId) : null;
+      const esFallaDeRed = (e) => !!e && /fetch|network|conexi|internet|OFFLINE/i.test((e.message || '') + (e.code || ''));
+      let data = null, error = null, usoCopia = false;
+      const consulta = supabaseClient.from("users").select("role, name, activo").eq("id", userId).single();
+      if (perfilGuardado && A) {
+        const r = await A.conLimite(consulta, navigator.onLine === false ? 0 : 5000);
+        if (r.ok && r.valor && r.valor.data && !r.valor.error) data = r.valor.data;
+        else if (r.ok && r.valor && r.valor.error && !esFallaDeRed(r.valor.error)) error = r.valor.error;
+        else { data = perfilGuardado.perfil; usoCopia = true; }
+      } else {
+        ({ data, error } = await consulta);
+      }
 
       if (error || !data) {
         throw new Error("No se pudo verificar el perfil del usuario.");
@@ -4212,9 +4221,15 @@
       // no necesitan consultar la tabla, siempre ven todo.
       window.seccionesPermitidas = new Set();
       if (rol !== 'Administrador' && rol !== 'SuperAdmin') {
-        const { data: permisos } = await supabaseClient.from('permisos_rol').select('seccion').eq('rol', rol);
+        let permisos = null;
+        if (usoCopia) permisos = (perfilGuardado.permisos || []).map(sec => ({ seccion: sec }));
+        else {
+          const r = A ? await A.conLimite(supabaseClient.from('permisos_rol').select('seccion').eq('rol', rol), 5000) : { ok: true, valor: await supabaseClient.from('permisos_rol').select('seccion').eq('rol', rol) };
+          permisos = (r.ok && r.valor && r.valor.data) ? r.valor.data : (perfilGuardado ? (perfilGuardado.permisos || []).map(sec => ({ seccion: sec })) : []);
+        }
         (permisos || []).forEach(p => window.seccionesPermitidas.add(p.seccion));
       }
+      if (A && !usoCopia) A.guardarPerfil(userId, { perfil: data, permisos: [...window.seccionesPermitidas] });
 
       // Auditoría: registro de inicio de sesión
       try {
@@ -9519,6 +9534,17 @@
 
     /* Si ya existe una sesión activa al cargar la página, redirige de una vez. */
     async function verificarSesionExistente() {
+      if (window.TeslaviAcceso) window.TeslaviAcceso.casillaRecordar(document.getElementById('formLogin'), 'admin');
+      // Si entró SIN "Recordarme" y cerró el navegador → pedir login de nuevo.
+      try {
+        if (localStorage.getItem('teslavi-admin-temporal') === '1' && !sessionStorage.getItem('teslavi-admin-viva')) {
+          localStorage.removeItem('teslavi-admin-temporal');
+          localStorage.removeItem('teslavi-ultimo-usuario');
+          if (navigator.onLine !== false) await supabaseClient.auth.signOut();
+          else Object.keys(localStorage).filter(k => /^sb-.*-auth-token$/.test(k)).forEach(k => localStorage.removeItem(k));
+          return;
+        }
+      } catch (e) { }
       let session = null;
       try {
         ({ data: { session } } = await supabaseClient.auth.getSession());
@@ -9600,17 +9626,54 @@
 
       ponerCargando(true);
 
+      // SIN INTERNET: entrar con la copia guardada en este equipo
+      // (solo si ya entró antes con internet con este mismo correo y clave).
+      const entrarSinInternet = async () => {
+        const g = window.TeslaviAcceso && await window.TeslaviAcceso.verificarSinInternet('admin', correo, contrasena);
+        if (!g || !g.datos || !g.datos.userId) {
+          mostrarError("Sin internet. Para entrar sin conexión tenés que haber entrado antes con internet en este equipo (con la misma contraseña).");
+          ponerCargando(false);
+          return;
+        }
+        await redirigirSegunRol(g.datos.userId);
+        if (window.toast) window.toast('Sin internet: se muestran los datos guardados. Para guardar cambios hace falta conexión.', 'info');
+      };
+
       // Login de Admin (Supabase Auth)
       try {
-        const { data, error } = await supabaseClient.auth.signInWithPassword({
-          email: correo,
-          password: contrasena
-        });
+        if (navigator.onLine === false) { await entrarSinInternet(); return; }
+        const pedidoLogin = supabaseClient.auth.signInWithPassword({ email: correo, password: contrasena });
+        // Señal mala: si en 6 s no contesta y hay copia válida en este equipo, se entra con ella.
+        let respLogin;
+        const lim = window.TeslaviAcceso ? await window.TeslaviAcceso.conLimite(pedidoLogin, 6000) : { ok: true, valor: await pedidoLogin };
+        if (lim.tardo) {
+          const g = await window.TeslaviAcceso.verificarSinInternet('admin', correo, contrasena);
+          if (g && g.datos && g.datos.userId) { await entrarSinInternet(); return; }
+          respLogin = await pedidoLogin;
+        } else if (!lim.ok) {
+          throw lim.error;
+        } else respLogin = lim.valor;
+        const { data, error } = respLogin;
 
         if (error) {
+          if (/fetch|network|conexi|internet/i.test(error.message || '') || error.name === 'AuthRetryableFetchError') {
+            await entrarSinInternet();
+            return;
+          }
           mostrarError("Correo o contraseña incorrectos.");
           ponerCargando(false);
           return;
+        }
+
+        if (window.TeslaviAcceso) {
+          await window.TeslaviAcceso.guardarSinInternet('admin', correo, contrasena, { userId: data.user.id });
+          window.TeslaviAcceso.guardarEnNavegador(correo, contrasena);
+          // "Recordarme" sin tildar → la sesión se cierra al cerrar el navegador
+          const casilla = document.querySelector('#formLogin [name=recordarme]');
+          try {
+            if (casilla && !casilla.checked) { localStorage.setItem('teslavi-admin-temporal', '1'); sessionStorage.setItem('teslavi-admin-viva', '1'); }
+            else localStorage.removeItem('teslavi-admin-temporal');
+          } catch (e) { }
         }
 
         await redirigirSegunRol(data.user.id);
