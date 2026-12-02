@@ -2992,6 +2992,34 @@
                 <div class="form-card" style="max-width: none;">
                   <div class="form-section-header"
                     style="margin-bottom: 16px; border-bottom: 1px solid var(--borde); padding-bottom: 16px;">
+                    <h3>Promesas de pago</h3>
+                    <p>Lo que el estudiante se comprometió a pagar y cuándo (se crean al registrar un pago parcial con fecha). Se marcan "Cumplida" solas cuando la cuota se termina de pagar.</p>
+                  </div>
+                  <div class="form-section-body" style="padding-top: 0;">
+                    <div style="border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden;">
+                      <div class="tabla-scroll-wrap">
+                        <table class="materia-table" style="width: 100%; margin: 0;">
+                          <thead>
+                            <tr>
+                              <th>Fecha prometida</th>
+                              <th>Cuota</th>
+                              <th style="text-align:right;">Monto</th>
+                              <th style="text-align:center;">Estado</th>
+                              <th>Detalle</th>
+                            </tr>
+                          </thead>
+                          <tbody id="tbodyPromesasFinanciero">
+                            <tr><td colspan="5" style="text-align:center; color:var(--texto-suave); padding:16px;">—</td></tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-card" style="max-width: none;">
+                  <div class="form-section-header"
+                    style="margin-bottom: 16px; border-bottom: 1px solid var(--borde); padding-bottom: 16px;">
                     <h3>Historial de Pagos</h3>
                   </div>
                   <div class="form-section-body" style="padding-top: 0;">
@@ -3157,11 +3185,25 @@
                     <button type="button" class="btn-secundario" style="width:auto;"
                       onclick="window.marcarTodosSegunSugerencia()">Tildar todo según sugerencia</button>
                     <button type="button" class="btn-secundario" style="width:auto;"
+                      onclick="window.descargarRespaldoCambioGestion()">Descargar respaldo (Excel)</button>
+                    <button type="button" class="btn-secundario" style="width:auto;"
                       onclick="window.irAMatricularNuevoDeGestion()">Matricular estudiantes nuevos de esta
                       gestión</button>
                   </div>
+                  <details style="margin-top:14px; background:var(--fondo); border-radius:var(--radio); padding:10px 14px; font-size:13px; line-height:1.55;">
+                    <summary style="cursor:pointer; font-weight:700; color:var(--verde-950);">Reglas que usa la sugerencia</summary>
+                    <ul style="margin:8px 0 0; padding-left:18px;">
+                      <li><strong>Promueve</strong> al semestre siguiente: aprobó todo, o reprobó materias que <em>no</em> son prerrequisito del semestre siguiente (esas pasan al arrastre).</li>
+                      <li><strong>Repite</strong>: reprobó una materia <em>troncal</em> (prerrequisito de una materia del semestre siguiente).</li>
+                      <li><strong>Egresa</strong>: está en 6° y aprobó todo. Con materias reprobadas en 6° no egresa: se queda en 6°.</li>
+                      <li><strong>Revisar</strong>: le faltan notas (el docente no las cargó). No se tilda solo; Dirección decide.</li>
+                      <li>Aprueba con <strong>61</strong>. El <strong>turno se mantiene</strong> para todos.</li>
+                      <li>Antes de limpiar las notas se guardan en el <strong>Historial Académico</strong> + un respaldo completo.</li>
+                    </ul>
+                  </details>
+                  <div id="resumenCambioGestion" style="display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; margin-top:14px;"></div>
                   <div
-                    style="border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; margin-top: 16px;">
+                    style="border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; margin-top: 10px;">
                     <div class="tabla-scroll-wrap">
                       <table class="materia-table" style="width: 100%; min-width: 680px; margin: 0;">
                         <thead>
@@ -3828,16 +3870,50 @@
     </div>
   </div>
 
+  <style>
+    .pago-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 16px; }
+    .pago-resumen div { background: var(--fondo); border-radius: var(--radio); padding: 10px 12px; min-width: 0; }
+    .pago-resumen small { display: block; font-size: 11.5px; color: var(--texto-suave); }
+    .pago-resumen strong { display: block; font-size: 16px; font-family: var(--f-display); color: var(--verde-950); overflow-wrap: anywhere; }
+    .pago-resumen .falta strong { color: var(--error-texto); }
+    .pago-tipo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 14px; }
+    .pago-tipo button { min-height: 52px; border-radius: var(--radio); border: 1.5px solid var(--borde); background: var(--superficie);
+      font: 700 14px/1.2 var(--f-cuerpo); color: var(--texto); cursor: pointer; padding: 8px; }
+    .pago-tipo button small { display: block; font-weight: 500; font-size: 12px; color: var(--texto-suave); margin-top: 2px; }
+    .pago-tipo button.activo { border-color: var(--verde-600); background: var(--verde-50, #E8F3EE); color: var(--verde-950); box-shadow: 0 0 0 3px rgba(20,108,70,.12); }
+    .pago-resultado { margin: -4px 0 14px; padding: 10px 12px; border-radius: var(--radio); font-size: 13.5px; line-height: 1.45; display: none; }
+    .pago-resultado.ok { display: block; background: #E7F6EC; color: #0F5638; }
+    .pago-resultado.parcial { display: block; background: #FFF4E5; color: #8A4B00; border: 1px solid #FCD9A8; }
+    .pago-resultado.error { display: block; background: #FBEAE9; color: var(--error-texto); }
+  </style>
   <div class="modal-overlay" id="modalRegistrarPago">
     <div class="modal-card">
       <h2 style="font-family: var(--f-display); font-size: 22px; color: var(--verde-950); margin: 0 0 4px;">Registrar
         Pago</h2>
-      <p style="color: var(--texto-suave); font-size: 14px; margin: 0 0 24px;" id="lblCuotaPago">Cuota</p>
+      <p style="color: var(--texto-suave); font-size: 14px; margin: 0 0 14px;" id="lblCuotaPago">Cuota</p>
+
+      <div class="pago-resumen" id="pagoResumenCuota">
+        <div><small>Total de la cuota</small><strong id="pagoResTotal">—</strong></div>
+        <div><small>Ya pagó</small><strong id="pagoResPagado">—</strong></div>
+        <div class="falta"><small>Falta pagar</small><strong id="pagoResFalta">—</strong></div>
+      </div>
+
+      <div class="pago-tipo" role="group" aria-label="Tipo de pago">
+        <button type="button" id="btnPagoTodo" class="activo" onclick="window.elegirTipoPago('todo')">Paga todo<small id="lblPagoTodo">—</small></button>
+        <button type="button" id="btnPagoParte" onclick="window.elegirTipoPago('parte')">Paga una parte<small>pago parcial</small></button>
+      </div>
 
       <div class="campo">
-        <label for="pagoMonto">Monto a pagar (Bs.)</label>
+        <label for="pagoMonto">Monto que paga ahora (Bs.)</label>
         <input type="number" min="0.01" step="0.01" inputmode="decimal" id="pagoMonto" class="select-css"
           oninput="window.actualizarModalPago()">
+      </div>
+      <p class="pago-resultado" id="pagoResultado" role="status" aria-live="polite"></p>
+      <div class="campo" id="campoPagoFechaPromesa"
+        style="display:none; background:var(--fondo); border-radius:var(--radio); padding:12px;">
+        <label for="pagoFechaPromesa">¿Qué día se compromete a pagar los <span
+            id="lblSaldoRestantePromesa"></span> que faltan? <span style="font-weight:400; color:var(--texto-suave);">(opcional — queda como promesa de pago)</span></label>
+        <input type="date" id="pagoFechaPromesa" class="select-css">
       </div>
       <div class="campo">
         <label for="pagoMetodo">Método de pago</label>
@@ -3881,12 +3957,6 @@
       <div class="campo">
         <label for="pagoObservaciones">Observaciones (opcional)</label>
         <input type="text" id="pagoObservaciones" class="select-css">
-      </div>
-      <div class="campo" id="campoPagoFechaPromesa"
-        style="display:none; background:var(--fondo); border-radius:var(--radio); padding:12px;">
-        <label for="pagoFechaPromesa">Es un pago parcial — ¿cuándo paga el resto (<span
-            id="lblSaldoRestantePromesa"></span>)?</label>
-        <input type="date" id="pagoFechaPromesa" class="select-css">
       </div>
 
       <div class="mensaje" id="mensajeModalPago" role="alert" style="margin-bottom: 16px;"></div>
@@ -4776,7 +4846,23 @@
       return error && /historial_academico/.test(error.message || '') ;
     }
 
+    /* Sin internet: se usan dos consultas "completas" (siempre la misma URL,
+       así el Service Worker las guarda) y se filtra en el navegador. Se
+       descargan solas cada vez que se abre esta sección con internet. */
+    const consultaEstudiantesHistorialCompleta = () =>
+      supabaseClient.from('estudiantes').select('id, nombres, apellidos, ci, semestre, turno, estado').order('apellidos', { ascending: true });
+    const consultaHistorialCompleta = () =>
+      supabaseClient.from('historial_academico')
+        .select('estudiante_id, gestion, semestre_estudiante, semestre_materia, turno, materia_codigo, materia_nombre, tipo, t1_total, t2_total, semestral, recuperatorio, nota_final, estado, decision')
+        .order('gestion', { ascending: true }).order('semestre_materia', { ascending: true });
+    const textoNormal = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
     window.cargarGestionesHistorial = async function () {
+      if (navigator.onLine !== false) {
+        // Guardar copia para ver el historial sin internet (en segundo plano)
+        consultaEstudiantesHistorialCompleta().then(() => {}, () => {});
+        consultaHistorialCompleta().then(() => {}, () => {});
+      }
       const sel = document.getElementById('historialGestionSel');
       const { data, error } = await supabaseClient.from('historial_academico').select('gestion');
       if (error) {
@@ -4800,9 +4886,22 @@
         return;
       }
       cont.innerHTML = '<p style="color:var(--texto-suave); font-size:13px;">Buscando...</p>';
-      let q = supabaseClient.from('estudiantes').select('id, nombres, apellidos, ci, semestre, turno, estado');
-      texto.split(/\s+/).forEach(p => { q = q.or(`nombres.ilike.%${p}%,apellidos.ilike.%${p}%,ci.ilike.%${p}%`); });
-      const { data, error } = await q.order('apellidos', { ascending: true }).limit(30);
+      let data = null, error = null;
+      if (navigator.onLine !== false) {
+        let q = supabaseClient.from('estudiantes').select('id, nombres, apellidos, ci, semestre, turno, estado');
+        texto.split(/\s+/).forEach(p => { q = q.or(`nombres.ilike.%${p}%,apellidos.ilike.%${p}%,ci.ilike.%${p}%`); });
+        ({ data, error } = await q.order('apellidos', { ascending: true }).limit(30));
+      }
+      if (navigator.onLine === false || error) {
+        // Sin internet: buscar en la lista completa guardada
+        const r = await consultaEstudiantesHistorialCompleta();
+        if (!r.error && r.data) {
+          const partes = textoNormal(texto).split(/\s+/);
+          data = r.data.filter(e => partes.every(p => textoNormal(`${e.nombres} ${e.apellidos} ${e.ci}`).includes(p))).slice(0, 30);
+          error = null;
+          if (window.toast && navigator.onLine === false) window.toast('Sin internet: buscando en los datos guardados en este equipo.', 'info');
+        }
+      }
       if (error) {
         console.error(error);
         cont.innerHTML = '<p style="color:var(--error-texto); font-size:13px;">Error al buscar.</p>';
@@ -4825,10 +4924,18 @@
       const cont = document.getElementById('historialDetalle');
       const est = (window.historialBusquedaCache || []).find(e => String(e.id) === String(estId));
       cont.innerHTML = '<p style="color:var(--texto-suave);">Cargando historial...</p>';
-      const { data, error } = await supabaseClient.from('historial_academico').select('*')
-        .eq('estudiante_id', estId)
-        .order('gestion', { ascending: true })
-        .order('semestre_materia', { ascending: true });
+      let data = null, error = null;
+      if (navigator.onLine !== false) {
+        ({ data, error } = await supabaseClient.from('historial_academico').select('*')
+          .eq('estudiante_id', estId)
+          .order('gestion', { ascending: true })
+          .order('semestre_materia', { ascending: true }));
+      }
+      if (navigator.onLine === false || error) {
+        // Sin internet: usar el historial completo guardado en este equipo
+        const r = await consultaHistorialCompleta();
+        if (!r.error && r.data) { data = r.data.filter(f => String(f.estudiante_id) === String(estId)); error = null; }
+      }
       if (error) {
         console.error(error);
         cont.innerHTML = '<p style="color:var(--error-texto);">Error al cargar el historial.</p>';
@@ -6483,6 +6590,7 @@
         ...materiasArrastreResueltas.map(m => ({ ...m, tipo: 'arrastre' }))
       ];
       const reprobadas = [];
+      const sinEvaluar = [];
       // Resultado de cada materia — se guarda en historial_academico al
       // confirmar el cambio de gestión.
       const detalleMaterias = [];
@@ -6490,9 +6598,12 @@
       todasACalificar.forEach(m => {
         const r = calcularNotaMateria(est, m.codigo, cfgT);
         detalleMaterias.push({ m, r });
-        if (r.sinEvaluar) { sinEvaluarCount++; return; }
+        if (r.sinEvaluar) { sinEvaluarCount++; sinEvaluar.push(m); return; }
         if (!r.aprobado) reprobadas.push(m);
       });
+      // Materia SIN NOTA = no la aprobó todavía: si se promueve igual, va
+      // al arrastre (antes desaparecía: ni aprobada ni pendiente).
+      const pendientes = [...reprobadas, ...sinEvaluar];
 
       const troncales = reprobadas
         .map(m => ({ materia: m, bloquea: window.materiaEsTroncalParaSemestre(m.codigo, m.semestre) }))
@@ -6506,17 +6617,28 @@
       // estudiante. Sin turno, el docente no lo ve en su lista
       // (docente.html busca "|COD@Turno|"). Se puede cambiar en Arrastres.
       arrastresGuardados.forEach(a => { if (!a.turno) turnoPorCodigo[a.codigo] = est.turno || null; });
-      reprobadas.forEach(m => { if (!turnoPorCodigo[m.codigo]) turnoPorCodigo[m.codigo] = est.turno || null; });
-      const nuevoArrastre = reprobadas.map(m => ({ codigo: m.codigo, turno: turnoPorCodigo[m.codigo] || null }));
+      pendientes.forEach(m => { if (!turnoPorCodigo[m.codigo]) turnoPorCodigo[m.codigo] = est.turno || null; });
+      const nuevoArrastre = pendientes.map(m => ({ codigo: m.codigo, turno: turnoPorCodigo[m.codigo] || null }));
       // Si promueve (aunque la sugerencia sea "repite", Dirección decide):
       // arrastra TODAS las reprobadas.
       const materiasArrastreStr = serializarArrastre(nuevoArrastre);
       // Si repite: vuelve a cursar su semestre entero, así que el arrastre
       // queda solo con las de arrastre que siguen reprobadas.
       const arrastreSiRepiteStr = serializarArrastre(
-        reprobadas.filter(m => m.tipo === 'arrastre').map(m => ({ codigo: m.codigo, turno: turnoPorCodigo[m.codigo] || null }))
+        pendientes.filter(m => m.tipo === 'arrastre').map(m => ({ codigo: m.codigo, turno: turnoPorCodigo[m.codigo] || null }))
       );
-      const base = { reprobadas, troncales, sinEvaluarCount, materiasArrastreStr, arrastreSiRepiteStr, detalleMaterias };
+      const base = { reprobadas, sinEvaluar, troncales, sinEvaluarCount, materiasArrastreStr, arrastreSiRepiteStr, detalleMaterias };
+
+      // REGLA: sin todas las notas cargadas no se decide solo. Queda para
+      // que Dirección lo revise (puede ser que el docente no cargó notas).
+      if (sinEvaluar.length > 0 && troncales.length === 0) {
+        return {
+          ...base,
+          accion: '',
+          revisar: true,
+          texto: `REVISAR — ${sinEvaluar.length} materia(s) sin nota: ${sinEvaluar.map(m => m.nombre).join(', ')}. Si promueve, pasan al arrastre.`
+        };
+      }
 
       if (troncales.length > 0) {
         return {
@@ -6526,11 +6648,16 @@
         };
       }
       if (semestreEst >= 6) {
-        return {
-          ...base,
-          accion: 'egresa',
-          texto: reprobadas.length ? `Egresa — con pendiente sin bloqueo: ${reprobadas.map(m => m.nombre).join(', ')}` : 'Egresa — completó el plan de estudios'
-        };
+        // REGLA: egresa solo si aprobó TODO. Con materias reprobadas no
+        // puede egresar (se perderían): queda en 6° para terminarlas.
+        if (reprobadas.length) {
+          return {
+            ...base,
+            accion: 'repite',
+            texto: `Queda en 6° — no puede egresar debiendo: ${reprobadas.map(m => m.nombre).join(', ')}`
+          };
+        }
+        return { ...base, accion: 'egresa', texto: 'Egresa — aprobó todo el plan de estudios' };
       }
       return {
         ...base,
@@ -6584,15 +6711,16 @@
         tbody.innerHTML = `<tr><td colspan="4" class="tabla-vacia"><div class="tabla-vacia-texto">No hay estudiantes activos.</div></td></tr>`;
         return;
       }
-      tbody.innerHTML = filas.map(({ est, sug }) => {
+      tbody.innerHTML = filas.map(({ est, sug, resultado }) => {
         const semestreEst = parseInt(est.semestre);
+        const colorSug = sug.revisar ? '#B45309' : sug.accion === 'repite' ? 'var(--error-texto)' : sug.accion === 'egresa' ? '#4A154B' : 'var(--verde-800)';
         return `
           <tr data-est-id="${est.id}">
             <td style="font-weight:600; color:var(--verde-950);">${est.apellidos} <span style="font-weight:400; color:var(--texto);">${est.nombres}</span> <span style="display:block; font-family:var(--f-datos); font-size:11px; color:var(--texto-suave); font-weight:400;">CI ${est.ci || '—'}</span></td>
-            <td style="white-space:nowrap;">${semestreEst}° · ${est.turno}</td>
-            <td style="font-size:12px; color:var(--texto-suave); max-width:280px;">${escHtml(sug.texto)}${sug.sinEvaluarCount ? ` <span style="color:var(--advertencia-texto,#B45309);">(${sug.sinEvaluarCount} sin evaluar todavía)</span>` : ''}</td>
+            <td style="white-space:nowrap;">${semestreEst}° · ${escHtml(est.turno || '—')}<span style="display:block; font-size:11px; color:var(--texto-suave);">el turno se mantiene</span></td>
+            <td style="font-size:12px; color:${colorSug}; max-width:300px; font-weight:${sug.revisar ? 700 : 500};">${escHtml(sug.texto)}</td>
             <td style="text-align:center;">
-              <select class="select-css cg-resultado" style="padding:6px 8px; font-size:12.5px;" data-sugerido="${sug.accion}" onchange="window.cambioGestionCache.find(x=>x.est.id==='${est.id}').resultado=this.value;">
+              <select class="select-css cg-resultado" style="padding:6px 8px; font-size:12.5px;" data-sugerido="${sug.accion}" onchange="window.cambioGestionCache.find(x=>x.est.id==='${est.id}').resultado=this.value; window.resumenCambioGestion();">
                 <option value="">— elegir —</option>
                 <option value="promueve" ${semestreEst >= 6 ? 'disabled' : ''}>Promueve a ${semestreEst + 1}°</option>
                 <option value="repite">Repite ${semestreEst}°</option>
@@ -6602,6 +6730,55 @@
           </tr>
         `;
       }).join('');
+      // Mantener lo ya elegido al redibujar
+      document.querySelectorAll('#tbodyCambioGestion tr[data-est-id]').forEach(tr => {
+        const it = window.cambioGestionCache.find(x => String(x.est.id) === tr.getAttribute('data-est-id'));
+        const sel = tr.querySelector('.cg-resultado');
+        if (it && sel && it.resultado) sel.value = it.resultado;
+      });
+      window.resumenCambioGestion();
+    };
+
+    window.resumenCambioGestion = function () {
+      const caja = document.getElementById('resumenCambioGestion');
+      if (!caja) return;
+      const c = window.cambioGestionCache || [];
+      if (!c.length) { caja.innerHTML = ''; return; }
+      const n = (fn) => c.filter(fn).length;
+      const revisar = n(x => x.sug.revisar);
+      const sinElegir = n(x => !x.resultado);
+      caja.innerHTML = `
+        <span><strong>${c.length}</strong> activos</span>
+        <span style="color:var(--verde-800);">Sugeridos: <strong>${n(x => x.sug.accion === 'promueve')}</strong> promueven</span>
+        <span style="color:var(--error-texto);"><strong>${n(x => x.sug.accion === 'repite')}</strong> repiten</span>
+        <span style="color:#4A154B;"><strong>${n(x => x.sug.accion === 'egresa')}</strong> egresan</span>
+        ${revisar ? `<span style="color:#B45309;"><strong>${revisar}</strong> a revisar (faltan notas)</span>` : ''}
+        <span style="margin-left:auto;">${sinElegir ? `Faltan elegir: <strong>${sinElegir}</strong>` : '<strong style="color:var(--verde-800);">Todos elegidos ✓</strong>'}</span>`;
+    };
+
+    /* Respaldo en Excel de TODAS las notas actuales, antes de aplicar. */
+    window.descargarRespaldoCambioGestion = async function () {
+      const c = window.cambioGestionCache || [];
+      if (!c.length) { window.toast('Primero calculá las sugerencias.', 'info'); return; }
+      const gestion = document.getElementById('cgGestionActual').value.trim() || 'gestion';
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Notas ' + gestion);
+      ws.addRow([`INSTITUTO TECNOLÓGICO TESLAVI — RESPALDO DE NOTAS ANTES DEL CAMBIO DE GESTIÓN ${gestion}`]).font = { bold: true, size: 13 };
+      ws.addRow([`Generado el ${new Date().toLocaleString('es-BO')}`]);
+      ws.addRow([]);
+      const cab = ws.addRow(['Apellidos', 'Nombres', 'CI', 'Semestre', 'Turno', 'Código', 'Materia', 'Tipo', 'T1', 'T2', 'Semestral', 'Recup.', 'Final', 'Estado', 'Asist. T1', 'Asist. T2', 'Sugerencia', 'Resultado elegido']);
+      cab.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      cab.eachCell(x => { x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF146C46' } }; });
+      c.forEach(({ est, sug, resultado }) => {
+        (sug.detalleMaterias || []).forEach(({ m, r }) => {
+          ws.addRow([est.apellidos, est.nombres, est.ci, parseInt(est.semestre), est.turno, m.codigo, m.nombre, m.tipo === 'arrastre' ? 'Arrastre' : 'Regular',
+            r.t1total, r.t2total, r.semestral, r.n.recuperatorio ?? '', r.notaFinal, r.sinEvaluar ? 'Sin evaluar' : (r.aprobado ? 'Aprobado' : 'Reprobado'),
+            `${r.a1.presentes}/${r.a1.total}`, `${r.a2.presentes}/${r.a2.total}`, sug.texto, resultado || '']);
+        });
+      });
+      ws.columns.forEach((col, i) => { col.width = [18, 18, 12, 9, 9, 10, 32, 10, 6, 6, 9, 7, 7, 11, 9, 9, 50, 14][i] || 12; });
+      await descargarExcel(wb, `respaldo_notas_${gestion.replace(/\W+/g, '_')}.xlsx`);
+      window.respaldoCambioGestionDescargado = true;
     };
 
     window.marcarTodosSegunSugerencia = function () {
@@ -6609,13 +6786,16 @@
         window.toast('Primero calculá las sugerencias.', 'info');
         return;
       }
-      window.cambioGestionCache.forEach(x => { x.resultado = x.sug.accion; });
+      window.cambioGestionCache.forEach(x => { if (x.sug.accion) x.resultado = x.sug.accion; });
       document.querySelectorAll('#tbodyCambioGestion tr').forEach(tr => {
         const estId = tr.getAttribute('data-est-id');
         const item = window.cambioGestionCache.find(x => String(x.est.id) === String(estId));
         const sel = tr.querySelector('.cg-resultado');
-        if (item && sel) sel.value = item.resultado;
+        if (item && sel) sel.value = item.resultado || '';
       });
+      window.resumenCambioGestion();
+      const revisar = window.cambioGestionCache.filter(x => !x.resultado).length;
+      if (revisar) window.toast(`${revisar} estudiante(s) quedaron sin tildar: les faltan notas. Revisalos y elegí a mano.`, 'info');
     };
 
     window.irAMatricularNuevoDeGestion = function () {
@@ -6677,7 +6857,8 @@
             nota_final: r.notaFinal,
             estado: r.sinEvaluar ? 'Sin evaluar' : (r.aprobado ? 'Aprobado' : 'Reprobado'),
             decision: x.resultado,
-            detalle: { t1: r.n.t1, t2: r.n.t2, asistencia_t1: r.a1, asistencia_t2: r.a2 }
+            detalle: { t1: r.n.t1, t2: r.n.t2, asistencia_t1: r.a1, asistencia_t2: r.a2,
+              asistencia_dias: obtenerAsistObjMateria(x.est, m.codigo) }
           });
         });
       });
@@ -6706,7 +6887,10 @@
           • Las notas de ${gestionActual} se guardan en el <strong>Historial Académico</strong> y después se limpian (promovidos y repitentes empiezan de cero).<br>
           • Lo que quedó <strong>sin pagar</strong> pasa como una cuota extra al plan de ${gestionNueva}.<br>
           • Planes anuales (primer semestre) y profesionales siguen activos, sin plan nuevo.<br>
-          • Las fechas de Trimestre 1/2 y el bloqueo de notas se reinician: cargalos de nuevo para ${gestionNueva}.${avisoFechas}<br><br>
+          • Las fechas de Trimestre 1/2 y el bloqueo de notas se reinician: cargalos de nuevo para ${gestionNueva}.<br>
+          • Cada estudiante <strong>mantiene su turno</strong>. Si alguno cambia, editalo después en Estudiantes.<br>
+          • Se guarda además un <strong>respaldo completo</strong> (notas de cada ítem y asistencia día por día).${avisoFechas}
+          ${window.respaldoCambioGestionDescargado ? '' : '<br><br><strong>Recomendado:</strong> antes de confirmar, tocá "Descargar respaldo (Excel)" para tener una copia en tu computadora.'}<br><br>
           Esta acción es plata y notas — no se puede deshacer con un clic. ¿Confirmás?`,
         textoConfirmar: 'Sí, aplicar cambio de gestión',
         peligro: true,
@@ -6731,11 +6915,12 @@
         msg.style.background = '#E4EFE9';
         msg.style.color = 'var(--verde-800)';
         msg.textContent = `Listo: ${data.promovidos} promovidos, ${data.repiten} repiten, ${data.egresan} egresaron, ${data.planes_creados} plan(es) de pago creados para ${gestionNueva}. `
-          + `${data.historial} nota(s) guardadas en el Historial Académico. `
+          + `${data.historial} nota(s) guardadas en el Historial Académico${data.respaldos ? ` y respaldo completo de ${data.respaldos} estudiante(s)` : ''}. `
           + `${data.deudas_transferidas} deuda(s) pasadas a la gestión nueva (Bs. ${Number(data.monto_deudas || 0).toFixed(2)})`
           + `${data.deudas_retenidas ? `, ${data.deudas_retenidas} sin plan nuevo quedan con su plan anterior activo` : ''}. `
           + `${data.anuales_renovados ? `${data.anuales_renovados} plan(es) anual(es) siguen activos. ` : ''}`
-          + `Ahora cargá las fechas de Trimestre 1/2 de ${gestionNueva} en Notas y Asistencia.`;
+          + `Ahora cargá las fechas de Trimestre 1/2 de ${gestionNueva} en Notas y Asistencia. Si algún estudiante cambia de turno, editalo en Estudiantes.`;
+        window.respaldoCambioGestionDescargado = false;
         await window.cargarConfigTrimestres();
         window.cambioGestionCache = [];
         document.getElementById('tbodyCambioGestion').innerHTML = `<tr><td colspan="4" class="tabla-vacia"><div class="tabla-vacia-texto">Cambio de gestión aplicado. Elegí una gestión nueva para calcular otra vez si hace falta.</div></td></tr>`;
@@ -6964,7 +7149,7 @@
             <td style="text-align:right; font-weight:600;">${bs(c.saldo_cuota)}</td>
             <td style="text-align:center;">${badgeHtml(ESTADO_CUOTA_BADGE, c.estado_cuota)}</td>
             <td style="text-align:center;">${c.saldo_cuota > 0
-              ? `<button type="button" style="background:var(--verde-vivo); color:var(--verde-950); border:none; padding:6px 14px; border-radius:var(--r-xs); font-size:12px; font-weight:700; cursor:pointer;" onclick="window.abrirModalPago('${c.id}', ${c.numero_cuota}, ${c.saldo_cuota})">+ Pago</button>`
+              ? `<button type="button" style="background:var(--verde-vivo); color:var(--verde-950); border:none; padding:6px 14px; border-radius:var(--r-xs); font-size:12px; font-weight:700; cursor:pointer;" onclick="window.abrirModalPago('${c.id}', ${c.numero_cuota}, ${c.saldo_cuota}, ${c.monto_esperado}, ${c.monto_pagado_acumulado})">+ Pago</button>`
               : '—'}</td>
           </tr>
         `;
@@ -6978,7 +7163,7 @@
       const tbody = document.getElementById('tbodyHistorialPagos');
       const { data, error } = await supabaseClient
         .from('recibos')
-        .select('numero_recibo, pagos(id, monto, metodo_pago, fecha_pago, anulado, cuota_id, cuotas(numero_cuota))')
+        .select('numero_recibo, pagos(id, monto, metodo_pago, fecha_pago, anulado, cuota_id, saldo_actual, cuotas(numero_cuota))')
         .eq('estudiante_id', estId)
         .order('numero_recibo', { ascending: false });
 
@@ -7005,7 +7190,9 @@
             <td style="text-transform:capitalize;">${p.metodo_pago}</td>
             <td style="text-align:center;">${p.anulado
             ? `<span style="background:#FBEAE9; color:var(--error-texto); padding:4px 10px; border-radius:100px; font-size:12px; font-weight:600;">Anulado</span>`
-            : `<span style="background:#E4EFE9; color:var(--verde-800); padding:4px 10px; border-radius:100px; font-size:12px; font-weight:600;">Pagado</span>`}</td>
+            : (Number(p.saldo_actual) > 0
+              ? `<span style="background:#FFF4E5; color:#8A4B00; padding:4px 10px; border-radius:100px; font-size:12px; font-weight:600; white-space:nowrap;" title="Después de este pago quedaban ${bs(p.saldo_actual)} de la cuota">Parcial · faltaban ${bs(p.saldo_actual)}</span>`
+              : `<span style="background:#E4EFE9; color:var(--verde-800); padding:4px 10px; border-radius:100px; font-size:12px; font-weight:600;">Pagado</span>`)}</td>
             <td style="text-align:center; white-space:nowrap;">
               <button type="button" style="background:#FBEAE9; color:#D32F2F; border:1px solid #F3C6C2; padding:5px 12px; border-radius:var(--r-xs); font-size:11.5px; font-weight:700; cursor:pointer;" onclick="window.reimprimirRecibo('${p.id}')">PDF</button>
               <button type="button" style="background:#E3F2FD; color:#1565C0; border:1px solid #BBDEFB; padding:5px 12px; border-radius:var(--r-xs); font-size:11.5px; font-weight:700; cursor:pointer;" onclick="window.imprimirReciboDirecto('${p.id}')">Imprimir</button>
@@ -7014,6 +7201,47 @@
             </td>
           </tr>
         `;
+      }).join('');
+      window.cargarPromesasFinanciero(estId);
+    };
+
+    /* Promesas de pago del estudiante (las crea un pago parcial con fecha,
+       o una gestión de Cobranza). Necesita la migración 034. */
+    window.cargarPromesasFinanciero = async function (estId) {
+      const tbody = document.getElementById('tbodyPromesasFinanciero');
+      if (!tbody) return;
+      let { data, error } = await supabaseClient.from('vista_promesas_pago').select('*')
+        .eq('estudiante_id', estId).order('fecha_prometida', { ascending: false });
+      if (error) {
+        // Sin la migración 034 todavía: leer la tabla directa
+        ({ data, error } = await supabaseClient.from('promesas_pago').select('*')
+          .eq('estudiante_id', estId).order('fecha_prometida', { ascending: false }));
+        (data || []).forEach(p => {
+          const hoy = new Date().toISOString().slice(0, 10);
+          p.estado_vigente = p.estado === 'pendiente' && p.fecha_prometida < hoy ? 'vencida' : p.estado;
+        });
+      }
+      if (error || !data || !data.length) {
+        tbody.innerHTML = window.filaVacia(5, 'Sin promesas de pago.', ICONO_VACIO.clipboard);
+        return;
+      }
+      const ESTADO_PROMESA = {
+        pendiente: ['#E3F2FD', '#1565C0', 'Pendiente'],
+        vencida: ['#FBEAE9', 'var(--error-texto)', 'Vencida (no pagó)'],
+        cumplido: ['#E4EFE9', 'var(--verde-800)', 'Cumplida'],
+        incumplido: ['#FBEAE9', 'var(--error-texto)', 'Incumplida'],
+        anulado: ['var(--fondo)', 'var(--texto-suave)', 'Anulada']
+      };
+      tbody.innerHTML = data.map(p => {
+        const e = ESTADO_PROMESA[p.estado_vigente] || ESTADO_PROMESA.pendiente;
+        const fecha = p.fecha_prometida ? p.fecha_prometida.split('-').reverse().join('/') : '—';
+        return `<tr>
+          <td>${fecha}</td>
+          <td>${p.numero_cuota ? 'Cuota ' + p.numero_cuota : '—'}</td>
+          <td style="text-align:right; font-weight:600;">${bs(p.monto_prometido)}</td>
+          <td style="text-align:center;"><span style="background:${e[0]}; color:${e[1]}; padding:4px 10px; border-radius:100px; font-size:12px; font-weight:600; white-space:nowrap;">${e[2]}</span></td>
+          <td style="font-size:12.5px; color:var(--texto-suave);">${(p.observaciones || '').replace(/[<>&]/g, '')}</td>
+        </tr>`;
       }).join('');
     };
 
@@ -7353,11 +7581,24 @@
       }
     };
 
-    window.abrirModalPago = function (cuotaId, numeroCuota, saldoCuota) {
+    const redondear2 = (n) => Math.round(Number(n || 0) * 100) / 100;
+
+    window.abrirModalPago = function (cuotaId, numeroCuota, saldoCuota, montoEsperado, pagadoAcum) {
       window.cuotaActualAPagar = cuotaId;
-      window.saldoCuotaActualAPagar = Number(saldoCuota);
-      document.getElementById('lblCuotaPago').textContent = `Cuota ${numeroCuota} — Saldo pendiente: ${bs(saldoCuota)}`;
-      document.getElementById('pagoMonto').value = saldoCuota;
+      window.saldoCuotaActualAPagar = redondear2(saldoCuota);
+      const total = montoEsperado != null ? redondear2(montoEsperado) : redondear2(saldoCuota);
+      const pagado = pagadoAcum != null ? redondear2(pagadoAcum) : redondear2(total - saldoCuota);
+      document.getElementById('lblCuotaPago').textContent = pagado > 0
+        ? `Cuota ${numeroCuota} — ya tiene pagos parciales`
+        : `Cuota ${numeroCuota}`;
+      document.getElementById('pagoResTotal').textContent = bs(total);
+      document.getElementById('pagoResPagado').textContent = bs(pagado);
+      document.getElementById('pagoResFalta').textContent = bs(saldoCuota);
+      document.getElementById('lblPagoTodo').textContent = bs(saldoCuota);
+      window.tipoPagoActual = 'todo';
+      document.getElementById('btnPagoTodo').classList.add('activo');
+      document.getElementById('btnPagoParte').classList.remove('activo');
+      document.getElementById('pagoMonto').value = window.saldoCuotaActualAPagar.toFixed(2);
       document.getElementById('pagoMetodo').value = 'efectivo';
       document.getElementById('pagoMontoEfectivo').value = '';
       document.getElementById('pagoMontoQR').value = '';
@@ -7372,8 +7613,20 @@
       const msg = document.getElementById('mensajeModalPago');
       msg.className = 'mensaje';
       msg.style.display = 'none';
+      const manana = new Date(); manana.setDate(manana.getDate() + 1);
+      document.getElementById('pagoFechaPromesa').min = manana.toISOString().slice(0, 10);
       window.actualizarModalPago();
       document.getElementById('modalRegistrarPago').classList.add('activo');
+    };
+
+    window.elegirTipoPago = function (tipo) {
+      window.tipoPagoActual = tipo;
+      document.getElementById('btnPagoTodo').classList.toggle('activo', tipo === 'todo');
+      document.getElementById('btnPagoParte').classList.toggle('activo', tipo === 'parte');
+      const input = document.getElementById('pagoMonto');
+      if (tipo === 'todo') input.value = (window.saldoCuotaActualAPagar || 0).toFixed(2);
+      else { input.value = ''; input.focus(); }
+      window.actualizarModalPago();
     };
 
     window.actualizarModalPago = function () {
@@ -7394,14 +7647,41 @@
       const esOtro = document.getElementById('pagoPagadorTipo').value === 'otro';
       document.getElementById('campoPagoPagadorNombre').style.display = esOtro ? 'block' : 'none';
 
-      const monto = Number(document.getElementById('pagoMonto').value || 0);
+      const monto = redondear2(document.getElementById('pagoMonto').value);
       const saldo = window.saldoCuotaActualAPagar || 0;
       const esParcial = monto > 0 && monto < saldo;
+      const seExcede = monto > saldo;
       document.getElementById('campoPagoFechaPromesa').style.display = esParcial ? 'block' : 'none';
       if (esParcial) {
-        document.getElementById('lblSaldoRestantePromesa').textContent = bs(saldo - monto);
+        document.getElementById('lblSaldoRestantePromesa').textContent = bs(redondear2(saldo - monto));
       } else {
         document.getElementById('pagoFechaPromesa').value = '';
+      }
+
+      // Botones "Paga todo / Paga una parte" siguen lo que se escribe
+      if (monto > 0) {
+        window.tipoPagoActual = esParcial ? 'parte' : 'todo';
+        document.getElementById('btnPagoTodo').classList.toggle('activo', !esParcial);
+        document.getElementById('btnPagoParte').classList.toggle('activo', esParcial);
+      }
+
+      const res = document.getElementById('pagoResultado');
+      const btn = document.getElementById('btnConfirmarPago');
+      if (!monto) {
+        res.className = 'pago-resultado';
+        btn.textContent = 'Registrar Pago';
+      } else if (seExcede) {
+        res.className = 'pago-resultado error';
+        res.textContent = `El monto supera lo que falta de esta cuota (${bs(saldo)}). Si paga más, registrá ${bs(saldo)} acá y el resto en la cuota siguiente.`;
+        btn.textContent = 'Registrar Pago';
+      } else if (esParcial) {
+        res.className = 'pago-resultado parcial';
+        res.innerHTML = `<strong>Pago parcial:</strong> paga ${bs(monto)} y <strong>queda debiendo ${bs(redondear2(saldo - monto))}</strong> de esta cuota. Lo que falta queda registrado y se puede cobrar después en la misma cuota.`;
+        btn.textContent = `Registrar pago parcial de ${bs(monto)}`;
+      } else {
+        res.className = 'pago-resultado ok';
+        res.textContent = `Con este pago la cuota queda pagada por completo.`;
+        btn.textContent = `Registrar pago de ${bs(monto)}`;
       }
     };
 
@@ -7436,7 +7716,8 @@
       if (!cuotaId) return;
       const msg = document.getElementById('mensajeModalPago');
       const btn = document.getElementById('btnConfirmarPago');
-      const monto = Number(document.getElementById('pagoMonto').value);
+      const monto = redondear2(document.getElementById('pagoMonto').value);
+      const saldoCuota = window.saldoCuotaActualAPagar || 0;
       const metodo = document.getElementById('pagoMetodo').value;
       const esMixto = metodo === 'mixto';
       const comprobante = document.getElementById('pagoComprobante').value.trim();
@@ -7452,6 +7733,19 @@
         msg.className = 'mensaje error visible';
         msg.textContent = 'Ingresá un monto válido.';
         return;
+      }
+      if (monto > saldoCuota) {
+        msg.className = 'mensaje error visible';
+        msg.textContent = `El monto supera lo que falta de esta cuota (${bs(saldoCuota)}). Registrá ${bs(saldoCuota)} acá y el resto en la cuota siguiente.`;
+        return;
+      }
+      if (fechaPromesa) {
+        const hoy = new Date(); const hoyStr = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+        if (fechaPromesa <= hoyStr) {
+          msg.className = 'mensaje error visible';
+          msg.textContent = 'La fecha en que paga el resto tiene que ser posterior a hoy.';
+          return;
+        }
       }
       if (!esMixto && metodo !== 'efectivo' && !comprobante) {
         msg.className = 'mensaje error visible';
@@ -7493,7 +7787,11 @@
         });
         if (error) throw error;
 
+        const quedaDebiendo = redondear2(saldoCuota - monto);
         window.cerrarModalPago();
+        if (window.toast) window.toast(quedaDebiendo > 0
+          ? `Pago parcial registrado: ${bs(monto)}. Queda debiendo ${bs(quedaDebiendo)} de esta cuota.`
+          : `Pago registrado: ${bs(monto)}. Cuota pagada por completo.`);
         await window.refrescarFinancieroEstudiante();
         await window.cargarTablaFinanciero();
         await window.generarPdfReciboPorPago(pagoId);
@@ -7513,7 +7811,7 @@
     window.obtenerDatosRecibo = async function (pagoId) {
       const { data: recibo, error } = await supabaseClient
         .from('recibos')
-        .select('numero_recibo, emitido_en, pagos(monto, metodo_pago, monto_efectivo, monto_qr, numero_comprobante_externo, pagador_tipo, pagador_nombre, fecha_pago, saldo_anterior, saldo_actual, observaciones, estudiante_id, registrado_por, cuotas(numero_cuota, planes_pago(tipo_plan)))')
+        .select('numero_recibo, emitido_en, pagos(monto, metodo_pago, monto_efectivo, monto_qr, numero_comprobante_externo, pagador_tipo, pagador_nombre, fecha_pago, saldo_anterior, saldo_actual, observaciones, estudiante_id, registrado_por, cuotas(numero_cuota, monto_esperado, planes_pago(tipo_plan)))')
         .eq('pago_id', pagoId)
         .single();
       if (error || !recibo) throw new Error(error ? error.message : 'Recibo no encontrado');
@@ -7534,10 +7832,19 @@
         }
       }
 
-      return { recibo, pago: p, estudiante: est, inicialesCajero };
+      // Promesa de pago creada por este pago parcial (si hay)
+      let fechaPromesa = null;
+      if (Number(p.saldo_actual) > 0) {
+        try {
+          const { data: prom } = await supabaseClient.from('promesas_pago').select('fecha_prometida').eq('pago_id', pagoId).maybeSingle();
+          fechaPromesa = prom?.fecha_prometida || null;
+        } catch (e) { /* sin migración 034 */ }
+      }
+
+      return { recibo, pago: p, estudiante: est, inicialesCajero, fechaPromesa };
     };
 
-    window.construirDocRecibo = async function ({ recibo, pago, estudiante, inicialesCajero }) {
+    window.construirDocRecibo = async function ({ recibo, pago, estudiante, inicialesCajero, fechaPromesa }) {
       const { jsPDF } = window.jspdf;
 
       const renderizarRecibo = (doc, offsetY, esCopia) => {
@@ -7572,13 +7879,14 @@
           ["Alumno:", nombreAlumno],
           ["CI:", estudiante?.ci || "—"],
           ["Plan:", planLabel],
-          ["Cuota:", pago.cuotas ? `Cuota ${pago.cuotas.numero_cuota}` : "—"],
+          ["Cuota:", pago.cuotas ? `Cuota ${pago.cuotas.numero_cuota}${pago.cuotas.monto_esperado ? ' (total ' + bs(pago.cuotas.monto_esperado) + ')' : ''}` : "—"],
           ["Fecha:", fecha.toLocaleDateString('es-BO') + " " + fecha.toLocaleTimeString('es-BO')],
           ["Pagó:", quienPago],
           ["Método:", metodoLabel],
           ["Monto pagado:", bs(pago.monto)],
-          ["Saldo anterior:", bs(pago.saldo_anterior)],
-          ["Saldo actual:", bs(pago.saldo_actual)],
+          ["Debía de la cuota:", bs(pago.saldo_anterior)],
+          ["Queda debiendo:", Number(pago.saldo_actual) > 0 ? bs(pago.saldo_actual) + "  (PAGO PARCIAL)" : bs(0) + "  (cuota pagada)"],
+          ...(fechaPromesa ? [["Paga el resto:", fechaPromesa.split('-').reverse().join('/')]] : []),
           ["Obs:", pago.observaciones || "—"]
         ];
 
@@ -7667,7 +7975,11 @@
         const { data: pub } = supabaseClient.storage.from('recibos').getPublicUrl(nombreArchivo);
         const celularLimpio = datos.estudiante.celular.replace(/\D/g, '');
         const mensaje = encodeURIComponent(
-          `Hola ${datos.estudiante.nombres}, le compartimos su comprobante de pago N° ${datos.recibo.numero_recibo} del Instituto Tecnológico TESLAVI por ${bs(datos.pago.monto)}.\n\nDescargar: ${pub.publicUrl}`
+          `Hola ${datos.estudiante.nombres}, le compartimos su comprobante de pago N° ${datos.recibo.numero_recibo} del Instituto Tecnológico TESLAVI por ${bs(datos.pago.monto)}.` +
+          (Number(datos.pago.saldo_actual) > 0
+            ? `\n\nEs un pago parcial: de esta cuota quedan pendientes ${bs(datos.pago.saldo_actual)}${datos.fechaPromesa ? ', a pagar hasta el ' + datos.fechaPromesa.split('-').reverse().join('/') : ''}.`
+            : '') +
+          `\n\nDescargar: ${pub.publicUrl}`
         );
         window.open(`https://wa.me/${celularLimpio}?text=${mensaje}`, '_blank');
       } catch (err) {
