@@ -2043,6 +2043,8 @@
                 onclick="window.cambiarTabEstadisticas('stats-vista-ranking', this)">Ranking de Estudiantes</button>
               <button class="tab-btn" onclick="window.cambiarTabEstadisticas('stats-vista-docente', this)">Por
                 Docente</button>
+              <button class="tab-btn" onclick="window.cambiarTabEstadisticas('stats-vista-aprobados', this)">Aprobados
+                por Materia</button>
             </div>
 
             <!-- ===== VISTA: RANKING (KPIs, gráficos, top estudiantes, alertas) ===== -->
@@ -2323,6 +2325,128 @@
                 </div>
               </div>
             </div><!-- /stats-vista-docente -->
+
+            <!-- ===== VISTA: APROBADOS Y REPROBADOS (por semestre, materia y docente) ===== -->
+            <div id="stats-vista-aprobados" class="vista-tab">
+              <div class="filtro-card" style="margin-bottom: 20px; display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+                <div style="flex:1; min-width:150px;">
+                  <label for="aprSemestre" style="font-size:12px; font-weight:600; color:var(--texto-suave); display:block; margin-bottom:4px;">Semestre</label>
+                  <select id="aprSemestre" class="select-css" onchange="window.renderizarAprobados()">
+                    <option value="Todos">Todos</option>
+                    <option value="1">1° Semestre</option>
+                    <option value="2">2° Semestre</option>
+                    <option value="3">3° Semestre</option>
+                    <option value="4">4° Semestre</option>
+                    <option value="5">5° Semestre</option>
+                    <option value="6">6° Semestre</option>
+                  </select>
+                </div>
+                <div style="flex:1; min-width:150px;">
+                  <label for="aprTurno" style="font-size:12px; font-weight:600; color:var(--texto-suave); display:block; margin-bottom:4px;">Turno</label>
+                  <select id="aprTurno" class="select-css" onchange="window.renderizarAprobados()">
+                    <option value="Todos">Todos</option>
+                    <option value="Mañana">Mañana</option>
+                    <option value="Noche">Noche</option>
+                  </select>
+                </div>
+                <div style="flex:1.6; min-width:200px;">
+                  <label for="aprDocente" style="font-size:12px; font-weight:600; color:var(--texto-suave); display:block; margin-bottom:4px;">Docente</label>
+                  <select id="aprDocente" class="select-css" onchange="window.renderizarAprobados()">
+                    <option value="">Todos los docentes</option>
+                  </select>
+                </div>
+                <button type="button" class="btn-ingresar" onclick="window.exportarAprobadosExcel()"
+                  style="width:auto; padding:10px 14px; margin:0; background:#1B8557;">Descargar Excel</button>
+              </div>
+
+              <details style="background:#fff; border:1px solid var(--borde); border-radius:var(--r-md); padding:12px 16px; margin-bottom:20px; font-size:13.5px;">
+                <summary style="cursor:pointer; font-weight:600; color:var(--verde-950);">Reglas que se usan (las mismas del cambio de gestión)</summary>
+                <ul style="margin:10px 0 0; padding-left:20px; line-height:1.7; color:var(--texto);">
+                  <li>Una materia se <strong>aprueba con 61</strong> o más (nota final, con recuperatorio si lo dio).</li>
+                  <li><strong>Pasan limpio:</strong> aprobaron todas sus materias.</li>
+                  <li><strong>Pasan con arrastre:</strong> reprobaron materias que no son requisito del semestre siguiente.</li>
+                  <li><strong>Repiten:</strong> reprobaron una materia troncal (requisito de otra del semestre siguiente). En 6°, no egresa quien debe alguna materia.</li>
+                  <li><strong>Faltan notas:</strong> el docente todavía no cargó las notas de alguna materia.</li>
+                  <li>Es la situación <strong>de hoy</strong>, con las notas cargadas hasta ahora.</li>
+                </ul>
+              </details>
+
+              <div id="aprResumen" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); border:1px solid var(--borde); border-radius:var(--r-md); overflow:hidden; margin-bottom:24px; background:#fff;"></div>
+
+              <div style="background:white; border-radius:var(--r-md); border:1px solid var(--borde); box-shadow:var(--sombra-1); overflow:hidden; margin-bottom:var(--e-6);">
+                <div style="padding:16px 20px; background:var(--verde-950); color:white;">
+                  <h3 style="font-family:var(--f-display); font-size:16px; margin:0;">Por semestre</h3>
+                </div>
+                <div class="tabla-scroll-wrap">
+                  <table class="materia-table" style="width:100%; min-width:760px;">
+                    <thead>
+                      <tr>
+                        <th>Semestre</th>
+                        <th>Turno</th>
+                        <th style="text-align:center;">Total alumnos</th>
+                        <th style="text-align:center;">Pasan limpio</th>
+                        <th style="text-align:center;">Pasan con arrastre</th>
+                        <th style="text-align:center;">Repiten</th>
+                        <th style="text-align:center;">Egresan</th>
+                        <th style="text-align:center;">Faltan notas</th>
+                        <th style="text-align:center;">% que pasan</th>
+                      </tr>
+                    </thead>
+                    <tbody id="aprTablaSemestre"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div style="background:white; border-radius:var(--r-md); border:1px solid var(--borde); box-shadow:var(--sombra-1); overflow:hidden; margin-bottom:var(--e-6);">
+                <div style="padding:16px 20px; background:var(--verde-950); color:white;">
+                  <h3 style="font-family:var(--f-display); font-size:16px; margin:0;">Por materia</h3>
+                </div>
+                <div class="tabla-scroll-wrap">
+                  <table class="materia-table" style="width:100%; min-width:900px;">
+                    <thead>
+                      <tr>
+                        <th>Materia</th>
+                        <th style="text-align:center;">Sem.</th>
+                        <th>Turno</th>
+                        <th>Docente a cargo</th>
+                        <th style="text-align:center;">Aprobados</th>
+                        <th style="text-align:center;">Reprobados</th>
+                        <th style="text-align:center;">Sin nota</th>
+                        <th style="text-align:center;">% Aprob.</th>
+                        <th style="text-align:center;">Promedio</th>
+                        <th style="text-align:center;">Faltas</th>
+                        <th style="width:90px;"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="aprTablaMateria"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div id="aprDetalleMateria" style="display:none; background:white; border-radius:var(--r-md); border:1px solid var(--borde); box-shadow:var(--sombra-1); overflow:hidden; margin-bottom:var(--e-6);"></div>
+
+              <div style="background:white; border-radius:var(--r-md); border:1px solid var(--borde); box-shadow:var(--sombra-1); overflow:hidden;">
+                <div style="padding:16px 20px; background:var(--verde-950); color:white;">
+                  <h3 style="font-family:var(--f-display); font-size:16px; margin:0;">Por docente</h3>
+                </div>
+                <div class="tabla-scroll-wrap">
+                  <table class="materia-table" style="width:100%; min-width:680px;">
+                    <thead>
+                      <tr>
+                        <th>Docente</th>
+                        <th style="text-align:center;">Materias</th>
+                        <th style="text-align:center;">Aprobados</th>
+                        <th style="text-align:center;">Reprobados</th>
+                        <th style="text-align:center;">Sin nota</th>
+                        <th style="text-align:center;">% Aprob.</th>
+                        <th style="text-align:center;">Promedio</th>
+                      </tr>
+                    </thead>
+                    <tbody id="aprTablaDocente"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div><!-- /stats-vista-aprobados -->
 
           </div><!-- /seccion-estadisticas -->
 
@@ -11242,6 +11366,7 @@
       if (idVista === 'stats-vista-docente' && window.statsDocenteActual) {
         window.statsRenderizarDetalleDocente();
       }
+      if (idVista === 'stats-vista-aprobados') window.renderizarAprobados();
     };
 
     window.rankTopNActual = 5;
@@ -11818,6 +11943,254 @@
           </tr>
         `).join('');
       }
+    };
+
+    /* ============================================================
+       ESTADÍSTICAS → APROBADOS POR MATERIA
+       Para Dirección: por semestre, por materia y por docente, con las
+       MISMAS reglas del cambio de gestión (calcularSugerenciaEstudiante
+       y calcularNotaMateria). Solo lee: no cambia nada.
+       ============================================================ */
+    function aprDocentesDe(codigo, turno, docentes) {
+      return docentes.filter(d => {
+        let a = [];
+        try { a = typeof d.materias_asignadas === 'string' ? JSON.parse(d.materias_asignadas) : (d.materias_asignadas || []); } catch (e) { }
+        return Array.isArray(a) && a.some(x => x.codigo === codigo && x.turno === turno);
+      });
+    }
+    function aprFaltasMateria(est, codigo) {
+      const obj = obtenerAsistObjMateria(est, codigo);
+      let f = 0;
+      Object.values(obj || {}).forEach(reg => { if (reg && reg.estado === 'Falta') f++; });
+      return f;
+    }
+    function aprPct(a, b) { return b > 0 ? Math.round((a / b) * 100) : null; }
+
+    window.calcularAprobados = async function () {
+      if (!window.statsEstudiantesCache) await window.cargarEstadisticasDashboard();
+      if (!window.cfgTrimestres) await window.cargarConfigTrimestres();
+      const docentes = await window.statsCargarDocentesCache();
+      const sel = document.getElementById('aprDocente');
+      if (sel && sel.options.length <= 1) {
+        docentes.slice().sort((a, b) => String(a.nombre_completo).localeCompare(String(b.nombre_completo)))
+          .forEach(d => sel.add(new Option(d.nombre_completo, d.ci)));
+      }
+      const fSem = document.getElementById('aprSemestre').value;
+      const fTurno = document.getElementById('aprTurno').value;
+      const fDoc = document.getElementById('aprDocente').value;
+      const docFiltro = fDoc ? docentes.find(d => String(d.ci) === String(fDoc)) : null;
+
+      const activos = (window.statsEstudiantesCache || []).filter(e => (e.estado || 'Activo') === 'Activo');
+      const enFiltro = activos.filter(e => (fSem === 'Todos' || String(e.semestre) === fSem) && (fTurno === 'Todos' || e.turno === fTurno));
+
+      // 1. Por estudiante → situación según las reglas
+      const porSemestre = {};
+      const estudiantes = enFiltro.map(est => {
+        const sug = window.calcularSugerenciaEstudiante(est);
+        let sit = 'revisar';
+        if (sug.accion === 'egresa') sit = 'egresa';
+        else if (sug.accion === 'repite') sit = 'repite';
+        else if (sug.accion === 'promueve') sit = sug.reprobadas.length ? 'arrastre' : 'limpio';
+        const k = `${parseInt(est.semestre) || 0}|${est.turno || '—'}`;
+        if (!porSemestre[k]) porSemestre[k] = { semestre: parseInt(est.semestre) || 0, turno: est.turno || '—', total: 0, limpio: 0, arrastre: 0, repite: 0, egresa: 0, revisar: 0 };
+        porSemestre[k].total++; porSemestre[k][sit]++;
+        return { est, sug, sit };
+      });
+
+      // 2. Por materia (los del semestre/turno + los que la llevan de arrastre)
+      const materias = [];
+      planEstudios.forEach((sem, i) => {
+        const s = i + 1;
+        if (fSem !== 'Todos' && String(s) !== fSem) return;
+        sem.materias.forEach(m => {
+          ['Mañana', 'Noche'].forEach(turno => {
+            if (fTurno !== 'Todos' && turno !== fTurno) return;
+            const docs = aprDocentesDe(m.codigo, turno, docentes);
+            if (docFiltro && !docs.some(d => d.ci === docFiltro.ci)) return;
+            const lista = activos.filter(est =>
+              (String(est.semestre) === String(s) && est.turno === turno) ||
+              parsearArrastre(est.materias_arrastre).some(x => x.codigo === m.codigo && (x.turno || est.turno) === turno));
+            if (!lista.length) return;
+            const filas = lista.map(est => ({
+              est, r: calcularNotaMateria(est, m.codigo, window.cfgTrimestres),
+              esArrastre: String(est.semestre) !== String(s), faltas: aprFaltasMateria(est, m.codigo)
+            }));
+            const evaluados = filas.filter(f => !f.r.sinEvaluar);
+            const aprob = evaluados.filter(f => f.r.aprobado).length;
+            materias.push({
+              codigo: m.codigo, nombre: m.nombre, semestre: s, turno,
+              docente: docs.map(d => d.nombre_completo).join(', ') || 'Sin docente asignado',
+              docentesCi: docs.map(d => d.ci),
+              filas, aprobados: aprob, reprobados: evaluados.length - aprob, sinNota: filas.length - evaluados.length,
+              promedio: evaluados.length ? evaluados.reduce((a, f) => a + f.r.notaFinal, 0) / evaluados.length : null,
+              faltas: filas.reduce((a, f) => a + f.faltas, 0)
+            });
+          });
+        });
+      });
+
+      // 3. Por docente
+      const porDocente = {};
+      materias.forEach(mt => {
+        const claves = mt.docentesCi.length ? mt.docentesCi : ['__sin__'];
+        claves.forEach(ci => {
+          if (docFiltro && ci !== docFiltro.ci) return;
+          const d = docentes.find(x => x.ci === ci);
+          if (!porDocente[ci]) porDocente[ci] = { nombre: d ? d.nombre_completo : 'Sin docente asignado', materias: 0, aprobados: 0, reprobados: 0, sinNota: 0, suma: 0, n: 0 };
+          const p = porDocente[ci];
+          p.materias++; p.aprobados += mt.aprobados; p.reprobados += mt.reprobados; p.sinNota += mt.sinNota;
+          mt.filas.forEach(f => { if (!f.r.sinEvaluar) { p.suma += f.r.notaFinal; p.n++; } });
+        });
+      });
+
+      window.aprobadosDatos = {
+        estudiantes, materias,
+        semestres: Object.values(porSemestre).sort((a, b) => a.semestre - b.semestre || a.turno.localeCompare(b.turno)),
+        docentes: Object.values(porDocente).sort((a, b) => a.nombre.localeCompare(b.nombre)),
+        filtros: { fSem, fTurno, docente: docFiltro ? docFiltro.nombre_completo : 'Todos' }
+      };
+      return window.aprobadosDatos;
+    };
+
+    window.renderizarAprobados = async function () {
+      const tSem = document.getElementById('aprTablaSemestre');
+      const tMat = document.getElementById('aprTablaMateria');
+      const tDoc = document.getElementById('aprTablaDocente');
+      tSem.innerHTML = window.filaCargando(9, 'Calculando...');
+      tMat.innerHTML = window.filaCargando(11, 'Calculando...');
+      tDoc.innerHTML = window.filaCargando(7, 'Calculando...');
+      document.getElementById('aprDetalleMateria').style.display = 'none';
+      let D;
+      try { D = await window.calcularAprobados(); } catch (e) {
+        console.error(e);
+        tSem.innerHTML = window.filaVacia(9, 'No se pudieron cargar los datos. Revisá la conexión.', ICONO_VACIO.advertencia);
+        tMat.innerHTML = ''; tDoc.innerHTML = '';
+        return;
+      }
+      const pctColor = (p) => p === null ? 'var(--texto-suave)' : (p >= 70 ? 'var(--verde-700)' : (p >= 50 ? 'var(--alerta-texto)' : 'var(--error-texto)'));
+      const num = (v, color) => `<td style="text-align:center; font-family:var(--f-datos); font-weight:600; ${color ? `color:${color};` : ''}">${v}</td>`;
+
+      const cuenta = (s) => D.estudiantes.filter(x => x.sit === s).length;
+      const total = D.estudiantes.length;
+      const pasan = cuenta('limpio') + cuenta('arrastre') + cuenta('egresa');
+      const celda = (etq, val, color, primera) => `
+        <div style="padding:14px 18px; ${primera ? '' : 'border-left:1px solid var(--borde);'}">
+          <div style="font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--texto-suave); margin-bottom:6px;">${etq}</div>
+          <div style="font-family:var(--f-datos); font-size:20px; font-weight:700; color:${color};">${val}</div>
+        </div>`;
+      document.getElementById('aprResumen').innerHTML =
+        celda('Estudiantes', total, 'var(--texto)', true) +
+        celda('Pasan limpio', cuenta('limpio'), 'var(--verde-700)') +
+        celda('Pasan con arrastre', cuenta('arrastre'), 'var(--alerta-texto)') +
+        celda('Repiten', cuenta('repite'), 'var(--error-texto)') +
+        celda('Egresan', cuenta('egresa'), 'var(--verde-700)') +
+        celda('Faltan notas', cuenta('revisar'), 'var(--texto-suave)') +
+        celda('% que pasan', total ? Math.round(pasan / total * 100) + '%' : '—', pctColor(aprPct(pasan, total)));
+
+      tSem.innerHTML = D.semestres.length ? D.semestres.map(s => {
+        const p = aprPct(s.limpio + s.arrastre + s.egresa, s.total);
+        return `<tr>
+          <td style="font-weight:600;">${s.semestre}° Semestre</td><td>${escHtml(s.turno)}</td>
+          ${num(s.total)}${num(s.limpio, 'var(--verde-700)')}${num(s.arrastre, s.arrastre ? 'var(--alerta-texto)' : '')}
+          ${num(s.repite, s.repite ? 'var(--error-texto)' : '')}${num(s.egresa)}${num(s.revisar, 'var(--texto-suave)')}
+          ${num(p === null ? '—' : p + '%', pctColor(p))}</tr>`;
+      }).join('') : window.filaVacia(9, 'No hay estudiantes activos con este filtro.', ICONO_VACIO.buscar);
+
+      tMat.innerHTML = D.materias.length ? D.materias.map((m, i) => {
+        const p = aprPct(m.aprobados, m.aprobados + m.reprobados);
+        return `<tr>
+          <td style="font-weight:500;">${escHtml(m.nombre)} <span style="color:var(--texto-suave); font-size:11px; font-family:var(--f-datos);">${escHtml(m.codigo)}</span></td>
+          ${num(m.semestre + '°')}<td>${escHtml(m.turno)}</td>
+          <td style="${m.docentesCi.length ? '' : 'color:var(--texto-suave); font-style:italic;'}">${escHtml(m.docente)}</td>
+          ${num(m.aprobados, 'var(--verde-700)')}${num(m.reprobados, m.reprobados ? 'var(--error-texto)' : '')}${num(m.sinNota, 'var(--texto-suave)')}
+          ${num(p === null ? '—' : p + '%', pctColor(p))}${num(m.promedio === null ? '—' : fmtNum(m.promedio), m.promedio === null ? '' : (m.promedio >= 61 ? 'var(--verde-700)' : 'var(--error-texto)'))}
+          ${num(m.faltas, m.faltas ? 'var(--error-texto)' : '')}
+          <td><button type="button" class="btn-secundario" style="padding:6px 10px; font-size:12.5px; margin:0;" onclick="window.verDetalleAprobados(${i})">Ver lista</button></td></tr>`;
+      }).join('') : window.filaVacia(11, 'No hay materias con estudiantes para este filtro.', ICONO_VACIO.buscar);
+
+      tDoc.innerHTML = D.docentes.length ? D.docentes.map(d => {
+        const p = aprPct(d.aprobados, d.aprobados + d.reprobados);
+        return `<tr>
+          <td style="font-weight:500;">${escHtml(d.nombre)}</td>
+          ${num(d.materias)}${num(d.aprobados, 'var(--verde-700)')}${num(d.reprobados, d.reprobados ? 'var(--error-texto)' : '')}${num(d.sinNota, 'var(--texto-suave)')}
+          ${num(p === null ? '—' : p + '%', pctColor(p))}${num(d.n ? fmtNum(d.suma / d.n) : '—')}</tr>`;
+      }).join('') : window.filaVacia(7, 'Sin datos de docentes para este filtro.', ICONO_VACIO.buscar);
+    };
+
+    window.verDetalleAprobados = function (i) {
+      const m = window.aprobadosDatos && window.aprobadosDatos.materias[i];
+      const caja = document.getElementById('aprDetalleMateria');
+      if (!m) return;
+      const orden = m.filas.slice().sort((a, b) => (a.r.sinEvaluar - b.r.sinEvaluar) || (b.r.notaFinal - a.r.notaFinal));
+      const sinRec = (r) => r.n.recuperatorio === null || r.n.recuperatorio === undefined || r.n.recuperatorio === '';
+      caja.innerHTML = `
+        <div style="padding:14px 20px; background:var(--verde-950); color:#fff; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <h3 style="font-family:var(--f-display); font-size:16px; margin:0;">${escHtml(m.nombre)} · ${m.semestre}° ${escHtml(m.turno)}</h3>
+          <button type="button" onclick="document.getElementById('aprDetalleMateria').style.display='none'"
+            style="background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.3); border-radius:6px; padding:4px 10px; cursor:pointer;">Cerrar</button>
+        </div>
+        <div style="padding:10px 20px; font-size:13px; color:var(--texto-suave); border-bottom:1px solid var(--borde);">Docente: <strong style="color:var(--texto);">${escHtml(m.docente)}</strong></div>
+        <div class="tabla-scroll-wrap">
+          <table class="materia-table" style="width:100%; min-width:560px;">
+            <thead><tr><th style="width:44px;">#</th><th>Estudiante</th><th style="text-align:center;">Nota final</th><th style="text-align:center;">Faltas</th><th>Estado</th></tr></thead>
+            <tbody>${orden.map((f, k) => {
+              const r = f.r;
+              const estado = r.sinEvaluar ? '<span style="color:var(--texto-suave);">Sin nota</span>'
+                : r.aprobado ? '<span class="materia-badge" style="background:var(--ok-bg); color:var(--ok-texto);">Aprobado</span>'
+                : `<span class="materia-badge" style="background:var(--error-bg); color:var(--error-texto);">Reprobado</span>${r.habilitaRecuperatorio && sinRec(r) ? ' <span style="font-size:12px; color:var(--alerta-texto);">puede dar recuperatorio</span>' : ''}`;
+              return `<tr><td>${k + 1}</td>
+                <td>${escHtml(f.est.apellidos)} ${escHtml(f.est.nombres)}${f.esArrastre ? ' <span style="font-size:11px; color:var(--alerta-texto);">(arrastre)</span>' : ''}</td>
+                <td style="text-align:center; font-family:var(--f-datos); font-weight:700; color:${r.sinEvaluar ? 'var(--texto-suave)' : (r.aprobado ? 'var(--verde-700)' : 'var(--error-texto)')};">${r.sinEvaluar ? '—' : fmtNum(r.notaFinal)}</td>
+                <td style="text-align:center; font-family:var(--f-datos); ${f.faltas ? 'color:var(--error-texto); font-weight:600;' : ''}">${f.faltas}</td>
+                <td>${estado}</td></tr>`;
+            }).join('')}</tbody>
+          </table>
+        </div>`;
+      caja.style.display = 'block';
+      caja.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.exportarAprobadosExcel = async function () {
+      const D = window.aprobadosDatos;
+      if (!D) { window.toast('Esperá a que termine de calcular.', 'info'); return; }
+      const wb = new ExcelJS.Workbook();
+      const titulo = (ws, t) => {
+        ws.addRow([`INSTITUTO TECNOLÓGICO TESLAVI — ${t}`]).font = { bold: true, size: 13 };
+        ws.addRow([`Semestre: ${D.filtros.fSem} · Turno: ${D.filtros.fTurno} · Docente: ${D.filtros.docente} · ${new Date().toLocaleString('es-BO')}`]);
+        ws.addRow([]);
+      };
+      const cab = (ws, cols) => {
+        const r = ws.addRow(cols);
+        r.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        r.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF146C46' } }; });
+      };
+      const pct = (a, b) => b > 0 ? Math.round(a / b * 100) + '%' : '—';
+      let ws = wb.addWorksheet('Por semestre');
+      titulo(ws, 'APROBADOS POR SEMESTRE');
+      cab(ws, ['Semestre', 'Turno', 'Estudiantes', 'Pasan limpio', 'Pasan con arrastre', 'Repiten', 'Egresan', 'Faltan notas', '% que pasan']);
+      D.semestres.forEach(s => ws.addRow([s.semestre + '°', s.turno, s.total, s.limpio, s.arrastre, s.repite, s.egresa, s.revisar, pct(s.limpio + s.arrastre + s.egresa, s.total)]));
+      ws.columns.forEach((c, i) => { c.width = [11, 10, 12, 13, 18, 10, 10, 13, 12][i] || 12; });
+
+      ws = wb.addWorksheet('Por materia');
+      titulo(ws, 'APROBADOS POR MATERIA');
+      cab(ws, ['Código', 'Materia', 'Semestre', 'Turno', 'Docente', 'Aprobados', 'Reprobados', 'Sin nota', '% Aprob.', 'Promedio', 'Faltas']);
+      D.materias.forEach(m => ws.addRow([m.codigo, m.nombre, m.semestre + '°', m.turno, m.docente, m.aprobados, m.reprobados, m.sinNota, pct(m.aprobados, m.aprobados + m.reprobados), m.promedio === null ? '—' : Math.round(m.promedio), m.faltas]));
+      ws.columns.forEach((c, i) => { c.width = [10, 34, 10, 10, 28, 11, 12, 10, 10, 10, 8][i] || 12; });
+
+      ws = wb.addWorksheet('Por docente');
+      titulo(ws, 'APROBADOS POR DOCENTE');
+      cab(ws, ['Docente', 'Materias', 'Aprobados', 'Reprobados', 'Sin nota', '% Aprob.', 'Promedio']);
+      D.docentes.forEach(d => ws.addRow([d.nombre, d.materias, d.aprobados, d.reprobados, d.sinNota, pct(d.aprobados, d.aprobados + d.reprobados), d.n ? Math.round(d.suma / d.n) : '—']));
+      ws.columns.forEach((c, i) => { c.width = [32, 10, 11, 12, 10, 10, 10][i] || 12; });
+
+      ws = wb.addWorksheet('Lista de estudiantes');
+      titulo(ws, 'NOTAS POR ESTUDIANTE Y MATERIA');
+      cab(ws, ['Apellidos', 'Nombres', 'Semestre', 'Turno', 'Código', 'Materia', 'Docente', 'Nota final', 'Faltas', 'Estado']);
+      D.materias.forEach(m => m.filas.forEach(f => ws.addRow([f.est.apellidos, f.est.nombres, parseInt(f.est.semestre) || '', f.est.turno, m.codigo, m.nombre + (f.esArrastre ? ' (arrastre)' : ''), m.docente,
+        f.r.sinEvaluar ? '—' : f.r.notaFinal, f.faltas, f.r.sinEvaluar ? 'Sin nota' : (f.r.aprobado ? 'Aprobado' : 'Reprobado')])));
+      ws.columns.forEach((c, i) => { c.width = [18, 18, 9, 9, 10, 34, 26, 10, 8, 11][i] || 12; });
+
+      await descargarExcel(wb, `aprobados_${D.filtros.fSem}_${D.filtros.fTurno}.xlsx`.replace(/\s+/g, '_'));
     };
 
     /* Estas 5 funciones son autocontenidas: leen directo de

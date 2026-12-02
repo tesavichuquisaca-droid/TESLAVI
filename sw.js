@@ -17,7 +17,7 @@
    teléfonos descarguen la versión nueva.
    ============================================================ */
 
-const VERSION = 'teslavi-v6';
+const VERSION = 'teslavi-v8';
 const CACHE_APP = VERSION + '-app';
 const CACHE_CDN = VERSION + '-cdn';
 const CACHE_DATOS = 'teslavi-datos'; // sin versión: los datos sobreviven a actualizaciones
