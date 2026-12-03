@@ -2517,7 +2517,7 @@
             <div
               style="background: white; border-radius: var(--r-md); border: 1px solid var(--borde); box-shadow: var(--sombra-1); overflow: hidden;">
               <div class="tabla-scroll-wrap" style="max-height: 65vh; overflow-y: auto;">
-                <table class="materia-table" id="tablaCentralizador" style="width: 100%; min-width: 700px;">
+                <table class="materia-table" id="tablaCentralizador" data-movil="normal" style="width: 100%; min-width: 700px;">
                   <thead id="tablaCentralizadorHead"></thead>
                   <tbody id="tablaCentralizadorBody"></tbody>
                   <tfoot id="tablaCentralizadorFoot"></tfoot>
@@ -3893,6 +3893,8 @@
                     <div><span id="statDeudoresApp">—</span><small>de ellos con notificaciones</small></div>
                   </div>
                   <button type="button" class="btn-secundario" id="btnRecordatorioAhora" onclick="window.enviarRecordatorioPagoAhora()">Enviar recordatorio ahora</button>
+                  <button type="button" class="btn-secundario" id="btnRevisarConfigAvisos" onclick="window.revisarConfigAvisos()" style="margin-top:8px;">Revisar configuración</button>
+                  <div id="avisoDiagnostico" style="display:none; margin-top:12px; font-size:13px; background:var(--fondo); border:1px solid var(--borde); border-radius:var(--radio); padding:10px 12px;"></div>
                 </div>
 
                 <div class="form-card">
@@ -13208,6 +13210,17 @@
       footHtml += `<td style="text-align:center; font-family:var(--f-datos); font-size:14px; font-weight:700; color:${promGColor}; border-left:2px solid rgba(255,255,255,0.25); padding:10px 12px; background:rgba(255,255,255,0.07);">${promGeneral}</td>`;
       footHtml += '</tr>';
       tfoot.innerHTML = footHtml;
+
+      // Referencia de materias: en el celular el encabezado muestra solo el código.
+      let leyenda = document.getElementById('centLeyenda');
+      if (!leyenda) {
+        leyenda = document.createElement('div');
+        leyenda.id = 'centLeyenda';
+        leyenda.className = 'cent-leyenda';
+        document.getElementById('tablaCentralizador').closest('.tabla-scroll-wrap').insertAdjacentElement('afterend', leyenda);
+      }
+      leyenda.innerHTML = '<strong>Materias:</strong> ' + materias.map(m => `<span><b>${m.codigo}</b> ${m.nombre}</span>`).join('') +
+        '<div class="cent-leyenda-ayuda">Deslizá la tabla hacia la izquierda para ver todas las materias.</div>';
     };
 
     // --- EXCEL ---
@@ -14354,16 +14367,44 @@
         cargarHistorial();
       };
 
+      /* Llama a la Edge Function y traduce los errores a algo entendible
+         (antes salía solo "Edge Function returned a non-2xx status code"). */
       async function invocar(body) {
         const { data, error } = await supabaseClient.functions.invoke('enviar-notificaciones', { body });
         if (error) {
-          let msg = error.message;
-          try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) { }
-          throw new Error(msg);
+          const nombre = error.name || '';
+          const status = error.context && error.context.status;
+          let detalle = '';
+          try { const j = await error.context.clone().json(); if (j && (j.error || j.msg || j.message)) detalle = j.error || j.msg || j.message; } catch (e) { }
+          if (/FetchError|RelayError/.test(nombre) || (!status && !detalle)) {
+            throw new Error('La función "enviar-notificaciones" no respondió. Puede que no esté desplegada en Supabase con ese nombre exacto, o que haya fallado al arrancar (revisá sus "Logs" en Supabase → Edge Functions). Si recién la subiste, esperá un minuto y probá de nuevo.');
+          }
+          if (status === 404) throw new Error('La función "enviar-notificaciones" no está desplegada en Supabase (Edge Functions → Deploy a new function, con ese nombre exacto).');
+          if (status === 401) throw new Error('Supabase rechazó la llamada (401). En Edge Functions → enviar-notificaciones → Details, desactivá "Verify JWT with legacy secret" / "Enforce JWT verification", guardá y probá de nuevo. Si sigue, cerrá sesión y volvé a entrar.');
+          if (status === 403) throw new Error(detalle || 'Tu usuario no tiene permiso para enviar avisos.');
+          if (status === 546 || /WORKER_LIMIT|BOOT_ERROR/i.test(detalle)) throw new Error('La función falló al arrancar. Volvé a desplegarla con el archivo nuevo y revisá los secretos (botón "Revisar configuración").');
+          throw new Error(detalle || error.message || 'Error desconocido');
         }
         if (data && data.error) throw new Error(data.error);
         return data;
       }
+
+      window.revisarConfigAvisos = async function () {
+        const btn = document.getElementById('btnRevisarConfigAvisos');
+        const caja = document.getElementById('avisoDiagnostico');
+        btn.disabled = true; caja.style.display = 'block';
+        caja.innerHTML = 'Revisando…';
+        try {
+          const r = await invocar({ modo: 'diagnostico' });
+          const NOMBRES = { VAPID_PUBLIC_KEY: 'Clave pública (VAPID_PUBLIC_KEY)', VAPID_PRIVATE_KEY: 'Clave privada (VAPID_PRIVATE_KEY)', VAPID_SUBJECT: 'Correo (VAPID_SUBJECT)', CRON_SECRET: 'Clave del envío automático (CRON_SECRET)', SUPABASE_SERVICE_ROLE_KEY: 'Clave interna de Supabase' };
+          const filas = Object.keys(NOMBRES).map((k) => `<li>${NOMBRES[k]}: <strong style="color:${r[k] === 'cargado' ? 'var(--verde-700)' : 'var(--error-texto)'};">${r[k] === 'cargado' ? 'cargado' : 'FALTA'}</strong></li>`).join('');
+          const okClaves = r.claves_vapid === 'correctas';
+          caja.innerHTML = `<div style="font-weight:700; color:${okClaves ? 'var(--verde-700)' : 'var(--error-texto)'}; margin-bottom:6px;">${okClaves ? 'La función responde y las claves están bien.' : 'Hay que corregir: ' + esc(r.claves_vapid || '')}</div><ul style="margin:0; padding-left:18px; line-height:1.7;">${filas}</ul>`
+            + (r.CRON_SECRET !== 'cargado' ? '<div style="margin-top:6px; color:var(--alerta-texto);">Sin CRON_SECRET no salen los recordatorios automáticos de las 6:50 y 18:30.</div>' : '');
+        } catch (e) {
+          caja.innerHTML = `<div style="color:var(--error-texto); font-weight:600;">${esc(e.message)}</div>`;
+        } finally { btn.disabled = false; }
+      };
 
       window.enviarAvisoPush = async function () {
         if (!cache) { window.toast('Esperá a que cargue la sección.', 'error'); return; }

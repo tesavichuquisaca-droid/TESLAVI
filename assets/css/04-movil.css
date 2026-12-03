@@ -274,3 +274,34 @@
   .topbar > div:last-child > div:last-child { display: none; }   /* nombre: queda solo el círculo con la inicial */
   .content-area .header-desc { font-size: 13px; }
 }
+
+/* ---------- Centralizador de notas ----------
+   Es una planilla (estudiantes × materias): en el celular se mantiene
+   como planilla compacta que se desliza de costado, con el nombre fijo
+   a la izquierda y el encabezado fijo arriba. */
+.cent-leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--texto-suave, #5b6b63); padding: 12px 16px; border-top: 1px solid var(--borde, #e3e8e5); }
+.cent-leyenda b { color: var(--verde-950, #04180F); font-family: var(--f-datos, monospace); font-size: 11.5px; margin-right: 3px; }
+.cent-leyenda-ayuda { display: none; width: 100%; }
+@media (max-width: 760px) {
+  .cent-leyenda-ayuda { display: block; margin-top: 4px; font-style: italic; }
+  /* display:table: la regla general ".materia-table { display:block; overflow-x:auto }"
+     hacía que la tabla se deslizara sola y la columna del nombre no quedara fija. */
+  #tablaCentralizador { display: table !important; overflow: visible !important; min-width: 0 !important; width: max-content !important; }
+  #tablaCentralizador th, #tablaCentralizador td { padding: 7px 6px !important; font-size: 12px !important; }
+  /* Columna # angosta */
+  #tablaCentralizador tr > :nth-child(1) { min-width: 26px !important; width: 26px !important; max-width: 26px; padding-left: 6px !important; padding-right: 2px !important; }
+  /* Nombre: fijo, más angosto y en dos renglones */
+  #tablaCentralizador tbody tr > td:nth-child(2),
+  #tablaCentralizador thead tr > th:nth-child(2) {
+    left: 26px !important; min-width: 118px !important; max-width: 132px; white-space: normal !important;
+    line-height: 1.25; font-size: 12px !important; box-shadow: 2px 0 4px rgba(0,0,0,.08);
+  }
+  #tablaCentralizador tbody tr > td:nth-child(2) span { display: block; }
+  /* Notas: columnas angostas */
+  #tablaCentralizador thead th:nth-child(n+3) { min-width: 50px !important; font-size: 10.5px !important; line-height: 1.2; }
+  #tablaCentralizador tbody td:nth-child(n+3) { min-width: 50px !important; font-size: 13px !important; }
+  #tablaCentralizador tfoot td:first-child { font-size: 10.5px !important; white-space: normal; min-width: 144px; }
+  #tablaCentralizador tfoot td { font-size: 12.5px !important; }
+  /* La caja con desplazamiento: un poco más alta en el celular */
+  .tabla-scroll-wrap:has(> #tablaCentralizador) { max-height: 72vh !important; }
+}
