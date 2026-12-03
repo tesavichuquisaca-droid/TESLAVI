@@ -2945,6 +2945,39 @@
                 </div>
               </div>
 
+              <!-- Estudiantes retirados (036): su deuda va aparte, no cuenta en Cobranza ni en Morosos -->
+              <div class="form-card" id="cardRetiradosFinanciero" style="max-width: none; margin-top: 24px;">
+                <div class="form-section-header" style="margin-bottom: 16px; border-bottom: 1px solid var(--borde); padding-bottom: 16px; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+                  <div>
+                    <h3>Estudiantes retirados</h3>
+                    <p>No cuentan en Cobranza, Morosos ni "Por cobrar". Acá se ve si quedaron debiendo algo de lo que ya había vencido al retirarse.</p>
+                  </div>
+                  <div id="retiradosTotal" style="font-family:var(--f-datos); font-size:15px; font-weight:700; color:var(--texto-suave); white-space:nowrap;"></div>
+                </div>
+                <div class="form-section-body" style="padding-top: 0;">
+                  <div style="border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden;">
+                    <div class="tabla-scroll-wrap">
+                      <table class="materia-table" style="width: 100%; margin: 0; min-width: 760px;">
+                        <thead>
+                          <tr>
+                            <th>Estudiante</th>
+                            <th>Se retiró</th>
+                            <th>Gestión</th>
+                            <th style="text-align:right;">Pagó</th>
+                            <th style="text-align:right;">Debe</th>
+                            <th style="text-align:right;">No se cobra</th>
+                            <th style="text-align:center;">Acciones</th>
+                          </tr>
+                        </thead>
+                        <tbody id="tbodyRetiradosFinanciero">
+                          <tr><td colspan="7" style="text-align:center; color:var(--texto-suave); padding:16px;">—</td></tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div id="financieroDetalle" style="display: none;">
 
                 <!-- Resumen financiero -->
@@ -4220,6 +4253,98 @@
     </div>
   </div>
 
+  <!-- ===== Retirar estudiante (036) ===== -->
+  <div class="modal-overlay" id="modalRetiroEstudiante">
+    <div class="modal-card" style="max-width: 520px;">
+      <h2 style="font-family: var(--f-display); font-size: 22px; color: var(--verde-950); margin: 0 0 4px;">Retirar estudiante</h2>
+      <p style="color: var(--texto-suave); font-size: 14px; margin: 0 0 20px;" id="lblRetiroEstudiante">Estudiante</p>
+
+      <div class="form-grid-2">
+        <div class="campo">
+          <label for="retiroEstado">Tipo de retiro</label>
+          <select id="retiroEstado" class="select-css">
+            <option value="Retirado">Retirado (avisó / baja formal)</option>
+            <option value="Abandono">Abandono (dejó de venir sin avisar)</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="retiroFecha">Fecha en que dejó de venir</label>
+          <input type="date" id="retiroFecha" class="select-css" onchange="window.calcularResumenRetiro()">
+        </div>
+      </div>
+      <div class="campo">
+        <label for="retiroMotivo">Motivo (opcional)</label>
+        <input type="text" id="retiroMotivo" class="select-css" maxlength="200" placeholder="Ej. trabajo, viaje, salud...">
+      </div>
+
+      <div id="retiroResumenDeuda" style="background:var(--fondo); border:1px solid var(--borde); border-radius:var(--radio); padding:12px 14px; font-size:13.5px; margin-bottom:14px;">Calculando...</div>
+
+      <div class="campo" style="margin-bottom:8px;">
+        <label style="margin-bottom:8px;">¿Qué pasa con la plata?</label>
+        <label style="display:flex; gap:8px; align-items:flex-start; font-weight:400; margin-bottom:8px; cursor:pointer;">
+          <input type="radio" name="retiroCobro" value="si" checked style="margin-top:3px; width:18px; min-width:18px; height:18px; flex:none;">
+          <span id="retiroOpcionCobrar">Seguir cobrando lo que <strong>ya venció</strong> hasta la fecha de retiro. Lo que vence después no se cobra.</span>
+        </label>
+        <label style="display:flex; gap:8px; align-items:flex-start; font-weight:400; cursor:pointer;">
+          <input type="radio" name="retiroCobro" value="no" style="margin-top:3px; width:18px; min-width:18px; height:18px; flex:none;">
+          <span>No cobrarle nada más.</span>
+        </label>
+      </div>
+      <p style="color:var(--texto-suave); font-size:12.5px; margin: 4px 0 16px; line-height:1.5;">
+        Deja de figurar en Cobranza, Morosos, notificaciones y en las listas de los docentes.
+        Sus notas y asistencia de esta gestión se guardan en el <strong>Historial Académico</strong>.
+        Si vuelve, usá <strong>Reincorporar</strong> en la lista de Estudiantes.</p>
+
+      <div class="mensaje" id="mensajeModalRetiro" role="alert" style="margin-bottom: 16px;"></div>
+      <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn-secundario" onclick="window.cerrarModalRetiro()">Cancelar</button>
+        <button type="button" class="btn-peligro" style="width: auto;" id="btnConfirmarRetiro" onclick="window.confirmarRetiro()">Retirar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Reincorporar estudiante (036) ===== -->
+  <div class="modal-overlay" id="modalReincorporarEstudiante">
+    <div class="modal-card" style="max-width: 520px;">
+      <h2 style="font-family: var(--f-display); font-size: 22px; color: var(--verde-950); margin: 0 0 4px;">Reincorporar estudiante</h2>
+      <p style="color: var(--texto-suave); font-size: 14px; margin: 0 0 16px;" id="lblReincEstudiante">Estudiante</p>
+
+      <div id="reincInfo" style="background:var(--fondo); border:1px solid var(--borde); border-radius:var(--radio); padding:12px 14px; font-size:13.5px; margin-bottom:14px; line-height:1.6;">Cargando...</div>
+
+      <div class="form-grid-2">
+        <div class="campo">
+          <label for="reincSemestre">Semestre en que sigue</label>
+          <select id="reincSemestre" class="select-css">
+            <option value="1">1° Semestre</option>
+            <option value="2">2° Semestre</option>
+            <option value="3">3° Semestre</option>
+            <option value="4">4° Semestre</option>
+            <option value="5">5° Semestre</option>
+            <option value="6">6° Semestre</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="reincTurno">Turno</label>
+          <select id="reincTurno" class="select-css">
+            <option value="Mañana">Mañana</option>
+            <option value="Noche">Noche</option>
+          </select>
+        </div>
+      </div>
+
+      <label id="reincSumarDeudaFila" style="display:none; gap:8px; align-items:flex-start; font-weight:400; margin: 0 0 14px; cursor:pointer; font-size:14px;">
+        <input type="checkbox" id="reincSumarDeuda" checked style="margin-top:3px; width:18px; min-width:18px; height:18px; flex:none;">
+        <span id="reincSumarDeudaTexto">Sumar lo que debía a su plan nuevo.</span>
+      </label>
+
+      <div class="mensaje" id="mensajeModalReinc" role="alert" style="margin-bottom: 16px;"></div>
+      <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap;">
+        <button type="button" class="btn-secundario" onclick="window.cerrarModalReincorporar()">Cancelar</button>
+        <button type="button" class="btn-ingresar" style="width: auto;" id="btnConfirmarReinc" onclick="window.confirmarReincorporar()">Reincorporar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="modalPasswordEstudiante">
     <div class="modal-card" style="max-width: 420px;">
       <h2 style="font-family: var(--f-display); font-size: 22px; color: var(--verde-950); margin: 0 0 4px;">Cambiar
@@ -4963,7 +5088,7 @@
     // ==========================================
     // HISTORIAL ACADÉMICO (tabla historial_academico, solo lectura)
     // ==========================================
-    const DECISION_TEXTO = { promueve: 'Promovido', repite: 'Repite', egresa: 'Egresó' };
+    const DECISION_TEXTO = { promueve: 'Promovido', repite: 'Repite', egresa: 'Egresó', retirado: 'Se retiró' };
     window.historialActual = null; // { est, filas }
 
     function historialTablaFaltante(error) {
@@ -5394,6 +5519,20 @@
       txtBtnEstudiante.textContent = "Guardando...";
       btnGuardarEstudiante.disabled = true;
 
+      // Retiro / reincorporación: no se cambia el estado directo, se usa
+      // el formulario que ajusta la plata y guarda el historial.
+      let pasoRetiro = null;
+      if (window.estudianteEnEdicionId) {
+        const antes = (window.estudiantesActuales || []).find(e => String(e.id) === String(window.estudianteEnEdicionId));
+        const estadoAntes = antes?.estado || 'Activo';
+        const esRetiro = (e) => e === 'Retirado' || e === 'Abandono';
+        if (estadoAntes === 'Activo' && esRetiro(estado)) pasoRetiro = { tipo: 'retiro', estado };
+        else if (esRetiro(estadoAntes) && estado === 'Activo') pasoRetiro = { tipo: 'reincorporar' };
+        if (pasoRetiro) document.getElementById("estadoEstudiante").value = estadoAntes;
+      }
+      const estadoAGuardar = pasoRetiro ? document.getElementById("estadoEstudiante").value : estado;
+      const idPasoRetiro = window.estudianteEnEdicionId;
+
       try {
         if (window.estudianteEnEdicionId) {
           const { error } = await supabaseClient.from("estudiantes").update({
@@ -5402,7 +5541,7 @@
             ci: ci,
             semestre: semestre,
             turno: turno,
-            estado: estado,
+            estado: estadoAGuardar,
             celular: celular,
             celular_apoderado: celularApoderado
           }).eq('id', window.estudianteEnEdicionId);
@@ -5432,7 +5571,9 @@
 
         formEstudiante.reset();
         window.estudianteEnEdicionId = null;
-        if (window.cargarEstudiantes) window.cargarEstudiantes();
+        if (window.cargarEstudiantes) await window.cargarEstudiantes();
+        if (pasoRetiro && pasoRetiro.tipo === 'retiro') window.abrirModalRetiro(idPasoRetiro, pasoRetiro.estado);
+        else if (pasoRetiro) window.abrirModalReincorporar(idPasoRetiro);
       } catch (err) {
         console.error(err);
         mensajeEstudiante.textContent = "Error al guardar. Verifica que la tabla 'estudiantes' exista en Supabase.";
@@ -5526,6 +5667,291 @@
       // Ir a la tab de registro
       const btnRegistro = document.querySelector('button[onclick="cambiarTabEstudiante(\'vista-registro\', this)"]');
       if (btnRegistro) btnRegistro.click();
+    };
+
+    /* ============================================================
+       RETIRO Y REINCORPORACIÓN DE ESTUDIANTES (migración 036)
+       - Retirar: el plan de pago pasa a "retirado" (sale de Cobranza,
+         Morosos, Por cobrar y notificaciones), se elige si se sigue
+         cobrando lo ya vencido, y las notas van al Historial.
+       - Reincorporar: misma gestión = todo vuelve como estaba;
+         gestión nueva = historial intacto, notas de cero, plan nuevo.
+       ============================================================ */
+    const FALTA_MIGRACION_036 = 'Falta ejecutar la migración 036_retiro_estudiantes.sql en Supabase (SQL Editor).';
+    const esFaltaFuncion = (e) => /function|does not exist|schema cache|PGRST202/i.test((e && (e.message || e.code)) || '');
+    const fechaCorta = (f) => f ? f.slice(0, 10).split('-').reverse().join('/') : '—';
+
+    async function gestionActualSistema() {
+      if (window.configFinancieroDefault?.gestion_actual) return window.configFinancieroDefault.gestion_actual;
+      const { data } = await supabaseClient.from('config_financiera').select('valor').eq('clave', 'gestion_actual').maybeSingle();
+      return data?.valor || '';
+    }
+    async function buscarEstudianteCompleto(estId) {
+      let est = (window.estudiantesActuales || []).find(e => String(e.id) === String(estId));
+      if (!est || est.calificaciones === undefined) {
+        const { data } = await supabaseClient.from('estudiantes').select('*').eq('id', estId).maybeSingle();
+        if (data) est = data;
+      }
+      return est;
+    }
+
+    window.retiroActual = null;
+    window.abrirModalRetiro = async function (estId, estadoPreset) {
+      const est = await buscarEstudianteCompleto(estId);
+      if (!est) { window.toast('No se encontró el estudiante.', 'error'); return; }
+      if (est.estado && est.estado !== 'Activo') { window.toast(`Ya figura como ${est.estado}.`, 'info'); return; }
+      window.retiroActual = { est, cuotas: [] };
+      document.getElementById('lblRetiroEstudiante').textContent = `${est.apellidos} ${est.nombres} · CI ${est.ci} · ${est.semestre}° ${est.turno}`;
+      document.getElementById('retiroEstado').value = estadoPreset === 'Abandono' ? 'Abandono' : 'Retirado';
+      document.getElementById('retiroFecha').value = hoyISO();
+      document.getElementById('retiroFecha').max = hoyISO();
+      document.getElementById('retiroMotivo').value = '';
+      document.querySelector('input[name="retiroCobro"][value="si"]').checked = true;
+      const msg = document.getElementById('mensajeModalRetiro'); msg.className = 'mensaje'; msg.style.display = 'none';
+      document.getElementById('retiroResumenDeuda').textContent = 'Calculando...';
+      document.getElementById('modalRetiroEstudiante').classList.add('activo');
+      const { data } = await supabaseClient.from('vista_cuotas_estado')
+        .select('numero_cuota, fecha_vencimiento, monto_esperado, monto_pagado_acumulado, saldo_cuota')
+        .eq('estudiante_id', est.id).eq('estado_plan', 'activo').order('numero_cuota', { ascending: true });
+      window.retiroActual.cuotas = data || [];
+      window.calcularResumenRetiro();
+    };
+
+    window.calcularResumenRetiro = function () {
+      const r = window.retiroActual; if (!r) return;
+      const fecha = document.getElementById('retiroFecha').value || hoyISO();
+      const cuotas = r.cuotas || [];
+      const caja = document.getElementById('retiroResumenDeuda');
+      if (!cuotas.length) {
+        caja.innerHTML = 'No tiene un plan de pago activo: no hay nada que cobrar ni anular.';
+        document.getElementById('retiroOpcionCobrar').innerHTML = 'Seguir cobrando lo que <strong>ya venció</strong> hasta la fecha de retiro.';
+        return;
+      }
+      const pagado = cuotas.reduce((s, c) => s + Number(c.monto_pagado_acumulado || 0), 0);
+      const vencido = cuotas.filter(c => c.fecha_vencimiento <= fecha).reduce((s, c) => s + Number(c.saldo_cuota || 0), 0);
+      const futuro = cuotas.filter(c => c.fecha_vencimiento > fecha).reduce((s, c) => s + Number(c.saldo_cuota || 0), 0);
+      caja.innerHTML = `
+        <div style="display:flex; justify-content:space-between; gap:8px;"><span>Ya pagó</span><strong style="color:var(--verde-700); white-space:nowrap;">${bs(pagado)}</strong></div>
+        <div style="display:flex; justify-content:space-between; gap:8px;"><span>Debía de cuotas ya vencidas al ${fechaCorta(fecha)}</span><strong style="color:${vencido > 0 ? 'var(--error-texto)' : 'var(--texto)'}; white-space:nowrap;">${bs(vencido)}</strong></div>
+        <div style="display:flex; justify-content:space-between; gap:8px;"><span>Cuotas que vencen después (no se cobran)</span><strong style="color:var(--texto-suave); white-space:nowrap;">${bs(futuro)}</strong></div>`;
+      document.getElementById('retiroOpcionCobrar').innerHTML = `Seguir cobrando lo que <strong>ya venció</strong>: <strong>${bs(vencido)}</strong>. Lo que vence después no se cobra.`;
+    };
+
+    window.cerrarModalRetiro = function () {
+      document.getElementById('modalRetiroEstudiante').classList.remove('activo');
+      window.retiroActual = null;
+    };
+
+    window.confirmarRetiro = async function () {
+      const r = window.retiroActual; if (!r) return;
+      const est = r.est;
+      const msg = document.getElementById('mensajeModalRetiro');
+      const fecha = document.getElementById('retiroFecha').value;
+      if (!fecha) { msg.className = 'mensaje error visible'; msg.style.display = 'block'; msg.textContent = 'Poné la fecha en que dejó de venir.'; return; }
+      if (fecha > hoyISO()) { msg.className = 'mensaje error visible'; msg.style.display = 'block'; msg.textContent = 'La fecha no puede ser futura.'; return; }
+      const estado = document.getElementById('retiroEstado').value;
+      const cobrar = document.querySelector('input[name="retiroCobro"]:checked').value === 'si';
+
+      // Notas y asistencia de esta gestión → Historial Académico
+      if (!window.cfgTrimestres) await window.cargarConfigTrimestres();
+      let historial = [];
+      try {
+        const sug = window.calcularSugerenciaEstudiante(est);
+        historial = (sug.detalleMaterias || []).map(({ m, r: n }) => ({
+          semestre_estudiante: parseInt(est.semestre) || null, semestre_materia: m.semestre || null, turno: est.turno || null,
+          materia_codigo: m.codigo, materia_nombre: m.nombre, tipo: m.tipo || 'regular',
+          t1_total: n.t1total, t2_total: n.t2total, semestral: n.semestral, recuperatorio: n.n.recuperatorio,
+          nota_final: n.notaFinal, estado: n.sinEvaluar ? 'Sin evaluar' : (n.aprobado ? 'Aprobado' : 'Reprobado'),
+          detalle: { t1: n.n.t1, t2: n.n.t2, asistencia_t1: n.a1, asistencia_t2: n.a2, asistencia_dias: obtenerAsistObjMateria(est, m.codigo), motivo: 'retiro' }
+        }));
+      } catch (e) { console.warn('No se pudieron armar las notas para el historial', e); }
+
+      const btn = document.getElementById('btnConfirmarRetiro');
+      btn.disabled = true;
+      try {
+        const { data, error } = await supabaseClient.rpc('retirar_estudiante', {
+          p_estudiante_id: est.id, p_estado: estado, p_fecha: fecha,
+          p_motivo: document.getElementById('retiroMotivo').value.trim() || null,
+          p_cobrar_vencido: cobrar, p_historial: historial
+        });
+        if (error) throw error;
+        window.cerrarModalRetiro();
+        window.toast(`${est.apellidos} ${est.nombres} quedó como ${estado}.` + (Number(data?.deuda) > 0 ? ` Debe ${bs(data.deuda)} (Financiero → Estudiantes retirados).` : ''), 'exito');
+        try { await window.registrarAuditoria(`Estudiante ${estado.toLowerCase()}: ${est.nombres} ${est.apellidos} (CI: ${est.ci})`, 'Estudiantes'); } catch (e) { }
+        if (window.cargarEstudiantes) window.cargarEstudiantes();
+      } catch (err) {
+        console.error(err);
+        msg.className = 'mensaje error visible'; msg.style.display = 'block';
+        msg.textContent = esFaltaFuncion(err) ? FALTA_MIGRACION_036 : ('Error: ' + (err.message || 'no se pudo retirar'));
+      } finally { btn.disabled = false; }
+    };
+
+    window.reincActual = null;
+    window.abrirModalReincorporar = async function (estId) {
+      const est = await buscarEstudianteCompleto(estId);
+      if (!est) { window.toast('No se encontró el estudiante.', 'error'); return; }
+      if (est.estado !== 'Retirado' && est.estado !== 'Abandono') { window.toast('Este estudiante no está retirado.', 'info'); return; }
+      window.reincActual = { est };
+      document.getElementById('lblReincEstudiante').textContent = `${est.apellidos} ${est.nombres} · CI ${est.ci}`;
+      document.getElementById('reincSemestre').value = String(parseInt(est.semestre) || 1);
+      document.getElementById('reincTurno').value = est.turno === 'Noche' ? 'Noche' : 'Mañana';
+      const msg = document.getElementById('mensajeModalReinc'); msg.className = 'mensaje'; msg.style.display = 'none';
+      const info = document.getElementById('reincInfo');
+      const filaDeuda = document.getElementById('reincSumarDeudaFila');
+      filaDeuda.style.display = 'none';
+      info.textContent = 'Cargando...';
+      document.getElementById('modalReincorporarEstudiante').classList.add('activo');
+
+      const [gestion, { data: retiros }, { data: planes }] = await Promise.all([
+        gestionActualSistema(),
+        supabaseClient.from('retiros_estudiante').select('tipo, fecha, gestion, semestre, motivo, estado').eq('estudiante_id', est.id).order('registrado_en', { ascending: false }).limit(1),
+        supabaseClient.from('vista_deuda_retirados').select('*').eq('estudiante_id', est.id)
+      ]);
+      const ultimo = (retiros || [])[0];
+      const plan = (planes || []).sort((a, b) => String(b.fecha_retiro).localeCompare(String(a.fecha_retiro)))[0];
+      const misma = plan && plan.gestion === gestion;
+      window.reincActual.misma = !!misma;
+      const deuda = plan ? Number(plan.deuda_pendiente || 0) : 0;
+      let html = `<div>${est.estado}${ultimo ? ` el <strong>${fechaCorta(ultimo.fecha)}</strong>` : ''}${ultimo?.gestion ? ` (gestión ${escHtml(ultimo.gestion)})` : ''}${ultimo?.semestre ? `, cursaba ${ultimo.semestre}°` : ''}${ultimo?.motivo ? ` · ${escHtml(ultimo.motivo)}` : ''}.</div>`;
+      if (misma) {
+        html += `<div style="margin-top:6px;">Vuelve en la <strong>misma gestión (${escHtml(gestion)})</strong>: se reactiva su plan de pago tal cual estaba y <strong>conserva sus notas y asistencia</strong>.</div>`;
+        if (deuda > 0 || Number(plan.no_se_cobra) > 0) html += `<div style="margin-top:6px; color:var(--alerta-texto);">Sus cuotas vuelven a correr: saldo total ${bs(deuda + Number(plan.no_se_cobra || 0))}.</div>`;
+      } else {
+        html += `<div style="margin-top:6px;">Vuelve en la gestión <strong>${escHtml(gestion || 'actual')}</strong>: su <strong>historial queda guardado</strong>, empieza el semestre con notas nuevas y se le crea un <strong>plan de pago nuevo</strong> con los valores por defecto.</div>`;
+        if (deuda > 0) {
+          filaDeuda.style.display = 'flex';
+          document.getElementById('reincSumarDeuda').checked = true;
+          document.getElementById('reincSumarDeudaTexto').innerHTML = `Sumar lo que quedó debiendo (<strong>${bs(deuda)}</strong>) como una cuota más de su plan nuevo.`;
+        }
+      }
+      info.innerHTML = html;
+    };
+
+    window.cerrarModalReincorporar = function () {
+      document.getElementById('modalReincorporarEstudiante').classList.remove('activo');
+      window.reincActual = null;
+    };
+
+    window.confirmarReincorporar = async function () {
+      const r = window.reincActual; if (!r) return;
+      const msg = document.getElementById('mensajeModalReinc');
+      const btn = document.getElementById('btnConfirmarReinc');
+      btn.disabled = true;
+      try {
+        const sumar = document.getElementById('reincSumarDeudaFila').style.display !== 'none' && document.getElementById('reincSumarDeuda').checked;
+        const { data, error } = await supabaseClient.rpc('reincorporar_estudiante', {
+          p_estudiante_id: r.est.id,
+          p_semestre: parseInt(document.getElementById('reincSemestre').value),
+          p_turno: document.getElementById('reincTurno').value,
+          p_sumar_deuda: sumar
+        });
+        if (error) throw error;
+        window.cerrarModalReincorporar();
+        window.toast(`${r.est.apellidos} ${r.est.nombres} volvió a ${data.semestre}° ${data.turno}.` +
+          (data.resultado === 'misma_gestion' ? ' Conserva sus notas y su plan de pago.' : ' Plan de pago nuevo creado' + (Number(data.deuda_sumada) > 0 ? ` (incluye ${bs(data.deuda_sumada)} de deuda anterior).` : '.')), 'exito');
+        try { await window.registrarAuditoria(`Estudiante reincorporado: ${r.est.nombres} ${r.est.apellidos} (CI: ${r.est.ci})`, 'Estudiantes'); } catch (e) { }
+        if (window.cargarEstudiantes) window.cargarEstudiantes();
+      } catch (err) {
+        console.error(err);
+        msg.className = 'mensaje error visible'; msg.style.display = 'block';
+        msg.textContent = esFaltaFuncion(err) ? FALTA_MIGRACION_036 : ('Error: ' + (err.message || 'no se pudo reincorporar'));
+      } finally { btn.disabled = false; }
+    };
+
+    /* Financiero → Estudiantes retirados */
+    window.cargarRetiradosFinanciero = async function () {
+      const tbody = document.getElementById('tbodyRetiradosFinanciero');
+      const total = document.getElementById('retiradosTotal');
+      if (!tbody) return;
+      const { data, error } = await supabaseClient.from('vista_deuda_retirados').select('*').order('fecha_retiro', { ascending: false });
+      if (error) {
+        tbody.innerHTML = window.filaVacia(7, esFaltaFuncion(error) || /relation|vista_deuda/i.test(error.message || '') ? FALTA_MIGRACION_036 : 'No se pudo cargar.', ICONO_VACIO.advertencia);
+        total.textContent = '';
+        return;
+      }
+      const filas = data || [];
+      const deudaTotal = filas.reduce((s, f) => s + Number(f.deuda_pendiente || 0), 0);
+      total.innerHTML = filas.length ? `Deben en total: <span style="color:${deudaTotal > 0 ? 'var(--error-texto)' : 'var(--verde-700)'};">${bs(deudaTotal)}</span>` : '';
+      if (!filas.length) { tbody.innerHTML = window.filaVacia(7, 'No hay estudiantes retirados con plan de pago.', ICONO_VACIO.clipboard); return; }
+      tbody.innerHTML = filas.map(f => {
+        const debe = Number(f.deuda_pendiente || 0);
+        const volvio = f.estado === 'Activo';
+        return `<tr>
+          <td style="font-weight:600; color:var(--verde-950);">${escHtml(f.apellidos)} <span style="font-weight:400; color:var(--texto);">${escHtml(f.nombres)}</span>
+            <div style="font-size:11.5px; font-weight:500; color:${volvio ? 'var(--verde-700)' : 'var(--texto-suave)'};">${volvio ? 'Ya volvió · deuda de antes' : escHtml(f.estado || '')} · CI ${escHtml(f.ci || '')}</div></td>
+          <td>${fechaCorta(f.fecha_retiro)}</td>
+          <td>${escHtml(f.gestion || '—')}</td>
+          <td style="text-align:right;">${bs(f.total_pagado)}</td>
+          <td style="text-align:right; font-weight:700; color:${debe > 0 ? 'var(--error-texto)' : 'var(--verde-700)'};">${bs(debe)}</td>
+          <td style="text-align:right; color:var(--texto-suave);">${bs(f.no_se_cobra)}</td>
+          <td style="text-align:center; white-space:nowrap;">
+            <button type="button" class="btn-secundario" style="padding:5px 10px; font-size:12px; margin:0 4px 0 0;" onclick="window.verRetiradoFinanciero('${f.estudiante_id}')">${debe > 0 ? 'Cobrar' : 'Ver'}</button>
+            ${f.cobrar_vencido
+              ? `<button type="button" class="btn-secundario" style="padding:5px 10px; font-size:12px; margin:0;" onclick="window.cambiarCobroRetirado('${f.plan_pago_id}', false)">No cobrar</button>`
+              : `<button type="button" class="btn-secundario" style="padding:5px 10px; font-size:12px; margin:0;" onclick="window.cambiarCobroRetirado('${f.plan_pago_id}', true)">Volver a cobrar</button>`}
+          </td></tr>`;
+      }).join('');
+    };
+
+    window.cambiarCobroRetirado = async function (planId, cobrar) {
+      const ok = await window.confirmarAccion({
+        titulo: cobrar ? 'Volver a cobrar' : 'Dejar de cobrar',
+        cuerpo: cobrar ? 'Lo que ya había vencido al retirarse vuelve a figurar como deuda.' : 'Lo que debía este estudiante retirado ya no se le cobra (queda registrado en la auditoría).',
+        textoConfirmar: cobrar ? 'Sí, cobrar' : 'Sí, no cobrar', peligro: !cobrar
+      });
+      if (!ok) return;
+      const { error } = await supabaseClient.rpc('cambiar_cobro_retirado', { p_plan_pago_id: planId, p_cobrar: cobrar });
+      if (error) { window.toast('Error: ' + (error.message || 'no se pudo cambiar'), 'error'); return; }
+      window.toast('Listo.', 'exito');
+      window.cargarRetiradosFinanciero();
+      if (window.estudianteFinancieroActual) window.refrescarFinancieroEstudiante();
+    };
+
+    window.verRetiradoFinanciero = async function (estId) {
+      let est = (window.estudiantesFinancieroCache || []).find(e => e.id === estId);
+      if (!est) {
+        const { data } = await supabaseClient.from('estudiantes').select('id, nombres, apellidos, ci, semestre, turno, celular, celular_apoderado, estado_financiero, estado').eq('id', estId).maybeSingle();
+        if (!data) return;
+        est = data;
+        (window.estudiantesFinancieroCache = window.estudiantesFinancieroCache || []).push(est);
+      }
+      window.seleccionarEstudianteFinancieroPorId(estId);
+    };
+
+    /* Ficha de pagos de un estudiante SIN plan activo pero con plan
+       retirado: se muestran sus cuotas; solo se cobra lo que ya había
+       vencido al retirarse (si se eligió cobrarlo). */
+    window.mostrarPlanRetiradoFinanciero = async function (est) {
+      const { data: planes } = await supabaseClient.from('vista_deuda_retirados').select('*').eq('estudiante_id', est.id);
+      const plan = (planes || []).sort((a, b) => String(b.fecha_retiro).localeCompare(String(a.fecha_retiro)))[0];
+      if (!plan) return false;
+      const { data: cuotas } = await supabaseClient.from('vista_cuotas_estado').select('*').eq('plan_pago_id', plan.plan_pago_id).order('numero_cuota', { ascending: true });
+      const cobrable = (c) => plan.cobrar_vencido && c.fecha_vencimiento <= plan.fecha_retiro && Number(c.saldo_cuota) > 0;
+      const deuda = Number(plan.deuda_pendiente || 0);
+      document.getElementById('financieroBadgeEstado').innerHTML = `<span style="background:#FBEAE9; color:var(--error-texto); padding:4px 10px; border-radius:100px; font-size:12px; font-weight:600;">${escHtml(est.estado && est.estado !== 'Activo' ? est.estado : 'Plan retirado')}</span>`;
+      const celda = (etq, val, color, primera) => `<div style="padding:16px 20px; ${primera ? '' : 'border-left:1px solid var(--borde);'}"><div style="font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--texto-suave); margin-bottom:6px;">${etq}</div><div style="font-family:var(--f-datos); font-size:19px; font-weight:600; color:${color};">${val}</div></div>`;
+      document.getElementById('financieroResumenGrid').innerHTML =
+        celda('Se retiró', fechaCorta(plan.fecha_retiro), 'var(--texto)', true) +
+        celda('Pagó', bs(plan.total_pagado), 'var(--verde-700)') +
+        celda('Debe (ya vencido)', bs(deuda), deuda > 0 ? 'var(--error-texto)' : 'var(--verde-700)') +
+        celda('No se cobra', bs(plan.no_se_cobra), 'var(--texto-suave)');
+      document.getElementById('financieroPlanInfo').innerHTML = `Plan de la gestión ${escHtml(plan.gestion || '')} <strong>retirado</strong> el ${fechaCorta(plan.fecha_retiro)}. ` +
+        (plan.cobrar_vencido ? 'Solo se cobra lo que ya había vencido a esa fecha.' : 'Se decidió no cobrarle nada más.');
+      const btnCambiarPlan = document.getElementById('btnCambiarPlanPago');
+      if (btnCambiarPlan) btnCambiarPlan.style.display = 'none';
+      document.getElementById('tbodyCuotasFinanciero').innerHTML = (cuotas || []).map(c => `
+        <tr style="${cobrable(c) || Number(c.saldo_cuota) === 0 ? '' : 'opacity:.6;'}">
+          <td style="text-align:center;">${c.numero_cuota}</td>
+          <td>${c.fecha_vencimiento}</td>
+          <td style="text-align:right;">${bs(c.monto_esperado)}</td>
+          <td style="text-align:right;">${bs(c.monto_pagado_acumulado)}</td>
+          <td style="text-align:right; font-weight:600;">${bs(c.saldo_cuota)}</td>
+          <td style="text-align:center;">${Number(c.saldo_cuota) === 0 ? badgeHtml(ESTADO_CUOTA_BADGE, 'pagado') : cobrable(c) ? badgeHtml(ESTADO_CUOTA_BADGE, c.estado_cuota) : '<span style="color:var(--texto-suave); font-size:12px;">No se cobra (retiro)</span>'}</td>
+          <td style="text-align:center;">${cobrable(c)
+            ? `<button type="button" style="background:var(--verde-vivo); color:var(--verde-950); border:none; padding:6px 14px; border-radius:var(--r-xs); font-size:12px; font-weight:700; cursor:pointer;" onclick="window.abrirModalPago('${c.id}', ${c.numero_cuota}, ${c.saldo_cuota}, ${c.monto_esperado}, ${c.monto_pagado_acumulado})">+ Pago</button>`
+            : '—'}</td>
+        </tr>`).join('') || window.filaVacia(7, 'Sin cuotas.', ICONO_VACIO.clipboard);
+      return true;
     };
 
     window.abrirModalPasswordEstudiante = function (estId, nombreCompleto) {
@@ -5735,7 +6161,15 @@
           badgeEstado = ' <span style="font-size: 10px; padding: 2px 6px; background-color: var(--error-fondo); color: var(--error-texto); border-radius: 4px; font-weight: 600; margin-left: 4px;">Retirado</span>';
         } else if (est.estado === 'Abandono') {
           badgeEstado = ' <span style="font-size: 10px; padding: 2px 6px; background-color: #FEF3C7; color: #92400E; border-radius: 4px; font-weight: 600; margin-left: 4px;">Abandono</span>';
+        } else if (est.estado === 'Egresado') {
+          badgeEstado = ' <span style="font-size: 10px; padding: 2px 6px; background-color: var(--verde-100); color: var(--verde-800); border-radius: 4px; font-weight: 600; margin-left: 4px;">Egresado</span>';
         }
+        const retirado = est.estado === 'Retirado' || est.estado === 'Abandono';
+        const btnRetiro = retirado
+          ? `<button onclick="window.abrirModalReincorporar('${est.id}')" class="btn--fantasma" style="margin-right:4px; color:var(--verde-700);" title="Reincorporar (vuelve a estudiar)" aria-label="Reincorporar estudiante"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg></button>`
+          : (est.estado === 'Activo' || !est.estado)
+            ? `<button onclick="window.abrirModalRetiro('${est.id}')" class="btn--fantasma" style="margin-right:4px;" title="Retirar (deja de estudiar)" aria-label="Retirar estudiante"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="16" y1="11" x2="22" y2="11"/></svg></button>`
+            : '';
 
         html += `<tr>
                   <td style="text-align: center;"><input type="checkbox" class="chk-estudiante" value="${est.id}" onchange="window.actualizarBotonEliminarSeleccionados()"></td>
@@ -5749,7 +6183,7 @@
                     <div style="font-size: 12px; margin-top:4px; display: flex; align-items: center;"><a href="tel:${est.celular_apoderado}" style="color: var(--texto-suave); text-decoration: none;" title="Llamar"><svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Apo: <span>${est.celular_apoderado}</span></a> <a href="https://wa.me/591${est.celular_apoderado}" target="_blank" style="margin-left: 8px; color: #25D366; display: flex; align-items: center;" title="WhatsApp Apoderado"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12.031 0C5.385 0 0 5.388 0 12.035c0 2.124.553 4.195 1.604 6.02L.031 23.996l6.096-1.597A11.96 11.96 0 0 0 12.031 24c6.643 0 12.03-5.388 12.03-12.035C24.06 5.388 18.674 0 12.031 0zM12.031 21.98c-1.802 0-3.565-.483-5.111-1.401l-.367-.217-3.797.995.996-3.702-.238-.379A9.972 9.972 0 0 1 2.02 12.034c0-5.526 4.498-10.024 10.012-10.024 5.514 0 10.01 4.498 10.01 10.024 0 5.526-4.496 10.024-10.01 10.024zm5.5-7.514c-.302-.15-1.786-.882-2.062-.983-.277-.1-.479-.15-.68.151-.202.301-.782.982-.958 1.183-.176.202-.352.227-.654.076-1.353-.68-2.39-1.346-3.21-2.584-.213-.324.21-.303.497-.878.076-.151.038-.277-.038-.427-.076-.151-.68-1.637-.932-2.242-.244-.588-.493-.507-.68-.517-.176-.01-.378-.01-.58-.01-.202 0-.528.076-.805.378-.277.302-1.057 1.033-1.057 2.518 0 1.485 1.082 2.92 1.233 3.12.15.202 2.128 3.247 5.155 4.551 1.956.84 2.658.746 3.16.634.545-.122 1.785-.73 2.037-1.436.252-.705.252-1.31.176-1.436-.076-.126-.277-.202-.58-.352z"/></svg></a></div>
                   </td>
                   <td style="text-align: center;">
-                    <button onclick="window.editarEstudiante('${est.id}')" class="btn--fantasma" style="margin-right:4px;" title="Editar" aria-label="Editar estudiante"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></button>
+                    ${btnRetiro}<button onclick="window.editarEstudiante('${est.id}')" class="btn--fantasma" style="margin-right:4px;" title="Editar" aria-label="Editar estudiante"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4z"/></svg></button>
                     <button onclick="window.abrirModalPasswordEstudiante('${est.id}', '${(est.apellidos + ' ' + est.nombres).replace(/'/g, "\\'")}')" class="btn--fantasma" style="margin-right:4px;" title="Cambiar contraseña del portal de notas" aria-label="Cambiar contraseña"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></button>
                     <button onclick="window.eliminarEstudiante('${est.id}')" class="btn--fantasma" title="Eliminar" aria-label="Eliminar estudiante"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                   </td>
@@ -6431,7 +6865,7 @@
       try { await supabaseClient.rpc('recalcular_estados_financieros'); } catch (e) { console.warn('No se pudo recalcular estados financieros', e); }
 
       const { data, error } = await supabaseClient.from('estudiantes')
-        .select('id, nombres, apellidos, ci, semestre, turno, celular, celular_apoderado, estado_financiero')
+        .select('id, nombres, apellidos, ci, semestre, turno, celular, celular_apoderado, estado_financiero, estado')
         .order('apellidos', { ascending: true });
       if (error) {
         console.error(error);
@@ -6441,6 +6875,7 @@
       window.estudiantesFinancieroCache = data;
       document.getElementById('financieroDetalle').style.display = 'none';
       await window.cargarTablaFinanciero();
+      window.cargarRetiradosFinanciero();
     };
 
     window.cambiarTabFinanciero = function (idVista, btnActivo) {
@@ -7159,11 +7594,11 @@
         return `
           <tr class="fila-clicable" tabindex="0" role="button" aria-label="Ver detalle financiero de ${e.apellidos} ${e.nombres}" onclick="window.seleccionarEstudianteFinancieroPorId('${e.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); window.seleccionarEstudianteFinancieroPorId('${e.id}');}">
             <td style="color:var(--texto-suave);">${idx + 1}</td>
-            <td style="font-weight:600; color:var(--verde-950); white-space:nowrap;">${e.apellidos} <span style="font-weight:400; color:var(--texto);">${e.nombres}</span></td>
+            <td style="font-weight:600; color:var(--verde-950); white-space:nowrap;">${e.apellidos} <span style="font-weight:400; color:var(--texto);">${e.nombres}</span>${e.estado && e.estado !== 'Activo' ? ` <span style="font-size:10px; padding:2px 6px; background:#F1F5F9; color:#64748B; border-radius:4px; font-weight:600;">${e.estado}</span>` : ''}</td>
             <td style="font-family:var(--f-datos); font-size:12px;">${e.ci || '—'}</td>
             ${celdasCuotas}
             <td style="text-align:right;">${saldoTxt}</td>
-            <td style="text-align:center;">${cuotasEst.length === 0 ? '<span style="background:#F1F5F9; color:#64748B; padding:4px 10px; border-radius:100px; font-size:12px; font-weight:600;">Sin plan</span>' : badgeHtml(ESTADO_FINANCIERO_BADGE, e.estado_financiero)}</td>
+            <td style="text-align:center;">${cuotasEst.length === 0 ? `<span style="background:#F1F5F9; color:#64748B; padding:4px 10px; border-radius:100px; font-size:12px; font-weight:600;">${e.estado && e.estado !== 'Activo' ? e.estado : 'Sin plan'}</span>` : badgeHtml(ESTADO_FINANCIERO_BADGE, e.estado_financiero)}</td>
           </tr>
         `;
       }).join('');
@@ -7280,7 +7715,12 @@
         }).join('');
       }
 
+      // Sin plan activo: si se retiró, se muestra su plan retirado (036).
+      if (btnCambiarPlan) btnCambiarPlan.style.display = (est.estado && est.estado !== 'Activo') ? 'none' : '';
+      if (!planActivo) { try { await window.mostrarPlanRetiradoFinanciero(est); } catch (e) { console.warn(e); } }
+
       await window.cargarHistorialPagosFinanciero(estId);
+      if (document.getElementById('tbodyRetiradosFinanciero')) window.cargarRetiradosFinanciero();
     };
 
     window.cargarHistorialPagosFinanciero = async function (estId) {
@@ -10894,7 +11334,7 @@
 
         // Consultar Estudiantes y Docentes
         const [resEst, resDoc] = await Promise.all([
-          supabaseClient.from('estudiantes').select('*'),
+          supabaseClient.from('estudiantes').select('*').eq('estado', 'Activo'),
           supabaseClient.from('docentes').select('*')
         ]);
 
@@ -11062,7 +11502,7 @@
 
       if (!window.cfgTrimestres) await window.cargarConfigTrimestres();
 
-      const { data, error } = await supabaseClient.from("estudiantes").select("*").or(`and(semestre.eq.${semestreId},turno.eq.${turno}),materias_arrastre.ilike.%|${codigo}@${turno}|%`).order("apellidos", { ascending: true });
+      const { data, error } = await supabaseClient.from("estudiantes").select("*").eq("estado", "Activo").or(`and(semestre.eq.${semestreId},turno.eq.${turno}),materias_arrastre.ilike.%|${codigo}@${turno}|%`).order("apellidos", { ascending: true });
 
       if (error) {
         tbody.innerHTML = `<tr><td colspan="${colspan}" style="text-align: center; color: var(--error-texto); padding: 32px 0;">Error al cargar estudiantes.</td></tr>`;
@@ -11142,7 +11582,7 @@
       document.getElementById('filtroAsistHasta').value = '';
       document.getElementById('lblFiltroAsistResultado').textContent = '';
 
-      const { data, error } = await supabaseClient.from("estudiantes").select("*").or(`and(semestre.eq.${semestreId},turno.eq.${turno}),materias_arrastre.ilike.%|${codigo}@${turno}|%`).order("apellidos", { ascending: true });
+      const { data, error } = await supabaseClient.from("estudiantes").select("*").eq("estado", "Activo").or(`and(semestre.eq.${semestreId},turno.eq.${turno}),materias_arrastre.ilike.%|${codigo}@${turno}|%`).order("apellidos", { ascending: true });
 
       if (error || !data || data.length === 0) {
         tbody.innerHTML = '<tr><td style="text-align: center; color: var(--error-texto); padding: 32px 0;">No se encontraron estudiantes.</td></tr>';
@@ -11527,7 +11967,7 @@
       // alimentar tanto los KPIs/gráficos (filtrados por semestre acá
       // abajo) como el Ranking y la vista Por Docente, sin volver a pedirle
       // nada a Supabase al cambiar esos filtros.
-      const { data: estudiantesCompletos, error } = await supabaseClient.from('estudiantes').select('*');
+      const { data: estudiantesCompletos, error } = await supabaseClient.from('estudiantes').select('*').eq('estado', 'Activo');
 
       if (error || !estudiantesCompletos) {
         console.error("Error al cargar estadísticas", error);
@@ -12645,6 +13085,7 @@
       const { data: estudiantes, error } = await supabaseClient
         .from('estudiantes')
         .select('*')
+        .eq('estado', 'Activo')
         .or(orQuery)
         .order('apellidos', { ascending: true });
 
