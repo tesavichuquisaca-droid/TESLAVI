@@ -8449,9 +8449,10 @@
           ["Fecha:", fecha.toLocaleDateString('es-BO') + " " + fecha.toLocaleTimeString('es-BO')],
           ["Pagó:", quienPago],
           ["Método:", metodoLabel],
-          ["Monto pagado:", bs(pago.monto)],
-          ["Debía de la cuota:", bs(pago.saldo_anterior)],
-          ["Queda debiendo:", Number(pago.saldo_actual) > 0 ? bs(pago.saldo_actual) + "  (PAGO PARCIAL)" : bs(0) + "  (cuota pagada)"],
+          // Formato de recibo: Total (lo que debía de la cuota) − A/C (a cuenta, lo que paga) = Saldo
+          ["Total:", bs(pago.saldo_anterior)],
+          ["A/C:", bs(pago.monto)],
+          ["Saldo:", Number(pago.saldo_actual) > 0 ? bs(pago.saldo_actual) + "  (PAGO PARCIAL)" : bs(0) + "  (cuota pagada)"],
           ...(fechaPromesa ? [["Paga el resto:", fechaPromesa.split('-').reverse().join('/')]] : []),
           ["Obs:", pago.observaciones || "—"]
         ];
