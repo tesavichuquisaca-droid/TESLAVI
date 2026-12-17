@@ -297,6 +297,8 @@
     line-height: 1.25; font-size: 12px !important; box-shadow: 2px 0 4px rgba(0,0,0,.08);
   }
   #tablaCentralizador tbody tr > td:nth-child(2) span { display: block; }
+  /* Estado: en el celular no queda fijo a la derecha, taparía las notas */
+  #tablaCentralizador tr > :last-child { right: auto !important; }
   /* Notas: columnas angostas */
   #tablaCentralizador thead th:nth-child(n+3) { min-width: 50px !important; font-size: 10.5px !important; line-height: 1.2; }
   #tablaCentralizador tbody td:nth-child(n+3) { min-width: 50px !important; font-size: 13px !important; }

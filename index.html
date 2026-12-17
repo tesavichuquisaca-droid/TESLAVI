@@ -2454,7 +2454,7 @@
           <div id="seccion-centralizador" class="seccion">
             <h1 class="header-title">Centralizador de Notas</h1>
             <p class="header-desc">Vista consolidada de calificaciones por semestre y turno. Cada columna corresponde a
-              una materia; la última columna es el Promedio Final.</p>
+              una materia; al final están el Promedio Final y el Estado (Aprobado / Reprobado).</p>
 
             <!-- Filtros -->
             <div class="filtro-card" style="margin-bottom: 24px;">
@@ -13054,6 +13054,31 @@
     // ==============================================================
     //  CENTRALIZADOR (07) — Admin only
     // ==============================================================
+    // Abreviatura oficial de la materia para mostrar (MOG-100). En la base el
+    // código se guarda con espacio ("MOG 100"): NO cambiarlo ahí, es la clave
+    // con la que están guardadas las notas.
+    function abrevMateria(codigo) { return String(codigo).replace(' ', '-'); }
+
+    // Estado del estudiante en el centralizador: con UNA materia por debajo de
+    // 61 es Reprobado; Aprobado solo si aprobó todas las que cursa; si todavía
+    // falta alguna nota (y no reprobó ninguna), Pendiente.
+    function estadoCentralizador(est, materias, semestre, turno) {
+      const esRegular = parseInt(est.semestre) === parseInt(semestre);
+      const arrastreStr = est.materias_arrastre || '';
+      const reprobadas = [], sinNota = [];
+      let cursa = 0;
+      materias.forEach(m => {
+        if (!esRegular && !arrastreStr.includes('|' + m.codigo + '@' + turno + '|')) return;
+        cursa++;
+        const r = calcularNotaMateria(est, m.codigo, window.cfgTrimestres);
+        if (r.sinEvaluar) sinNota.push(abrevMateria(m.codigo));
+        else if (!r.aprobado) reprobadas.push(abrevMateria(m.codigo));
+      });
+      if (reprobadas.length) return { texto: 'Reprobado', detalle: 'Reprobó: ' + reprobadas.join(', ') };
+      if (!cursa || sinNota.length) return { texto: 'Pendiente', detalle: sinNota.length ? 'Falta nota en: ' + sinNota.join(', ') : '' };
+      return { texto: 'Aprobado', detalle: 'Aprobó todas sus materias' };
+    }
+
     window.centralizadorCache = { estudiantes: [], materias: [], semestre: null, turno: null };
 
     window.cargarCentralizador = async function () {
@@ -13115,10 +13140,12 @@
       let headHtml = '<tr>';
       headHtml += '<th style="position:sticky; left:0; top:0; z-index:4; background:#06231A; color:#FFFFFF; font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding:12px 14px; text-align:left; min-width:30px;">#</th>';
       headHtml += '<th style="position:sticky; left:30px; top:0; z-index:4; background:#06231A; color:#FFFFFF; font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding:12px 14px; text-align:left; min-width:180px;">Estudiante</th>';
+      headHtml += '<th style="position:sticky; top:0; z-index:3; background:#06231A; color:#FFFFFF; font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding:12px 10px; text-align:center; min-width:90px;">CI</th>';
       materias.forEach(m => {
-        headHtml += `<th title="${m.nombre}" class="codigo-materia" style="position:sticky; top:0; z-index:3; background:#06231A; color:#FFFFFF; font-size:11px; text-transform:uppercase; padding:12px 10px; text-align:center; min-width:80px; border-left:1px solid rgba(255,255,255,0.15);">${m.codigo}</th>`;
+        headHtml += `<th title="${m.nombre}" class="codigo-materia" style="position:sticky; top:0; z-index:3; background:#06231A; color:#FFFFFF; font-size:11px; text-transform:uppercase; padding:12px 6px; text-align:center; min-width:66px; border-left:1px solid rgba(255,255,255,0.15);">${abrevMateria(m.codigo)}</th>`;
       });
       headHtml += '<th style="position:sticky; top:0; z-index:3; background:#0B3B2A; color:#A5D6C0; font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding:12px 14px; text-align:center; min-width:80px; border-left:2px solid rgba(255,255,255,0.2);">Promedio<br>Final</th>';
+      headHtml += '<th style="position:sticky; right:0; top:0; z-index:4; background:#0B3B2A; color:#A5D6C0; font-size:11px; text-transform:uppercase; letter-spacing:.05em; padding:12px 10px; text-align:center; min-width:96px;">Estado</th>';
       headHtml += '</tr>';
       thead.innerHTML = headHtml;
 
@@ -13169,17 +13196,24 @@
         const colorProm = isNaN(promNum) ? 'var(--texto-suave)' : escalaProm.texto;
         const fondoProm = isNaN(promNum) ? '' : `background:${escalaProm.bg};`;
 
+        const estado = estadoCentralizador(est, materias, semestre, turno);
+        const estiloEstado = estado.texto === 'Aprobado' ? 'background:var(--ok-bg); color:var(--ok-texto);'
+          : estado.texto === 'Reprobado' ? 'background:var(--error-bg); color:var(--error-texto);'
+            : 'background:var(--fondo); color:var(--texto-suave);';
+
         const esImpar = idx % 2 === 0;
         const bgFila = esImpar ? '#fff' : 'var(--fondo)';
         // Primeras 2 columnas fijas (sticky) para que el nombre no se
         // pierda al hacer scroll horizontal — §6.8 del brief. Necesitan
         // su propio fondo (no heredan el de la fila) y el hover las
         // actualiza a mano junto con la fila.
-        bodyHtml += `<tr style="background:${bgFila}; transition: background 0.15s;" onmouseover="this.style.background='var(--verde-100)'; this.children[0].style.background='var(--verde-100)'; this.children[1].style.background='var(--verde-100)';" onmouseout="this.style.background='${bgFila}'; this.children[0].style.background='${bgFila}'; this.children[1].style.background='${bgFila}';">` +
+        bodyHtml += `<tr style="background:${bgFila}; transition: background 0.15s;" onmouseover="this.style.background='var(--verde-100)'; this.children[0].style.background='var(--verde-100)'; this.children[1].style.background='var(--verde-100)'; this.lastElementChild.style.background='var(--verde-100)';" onmouseout="this.style.background='${bgFila}'; this.children[0].style.background='${bgFila}'; this.children[1].style.background='${bgFila}'; this.lastElementChild.style.background='${bgFila}';">` +
           `<td style="position:sticky; left:0; z-index:1; background:${bgFila}; color:var(--texto-suave); padding:8px 12px; font-size:13px;">${idx + 1}</td>` +
           `<td style="position:sticky; left:30px; z-index:1; background:${bgFila}; font-weight:600; color:var(--verde-950); font-size:13.5px; padding:8px 12px; white-space:nowrap;">${est.apellidos} <span style="font-weight:400; color:var(--texto);">${est.nombres}</span></td>` +
+          `<td style="text-align:center; font-family:var(--f-datos); font-size:13px; color:var(--texto); padding:8px 10px; white-space:nowrap;">${est.ci || '—'}</td>` +
           celdas +
           `<td style="text-align:center; font-family:var(--f-datos); font-size:14px; font-weight:700; color:${colorProm}; ${fondoProm} border-left:2px solid var(--borde); padding:8px 10px;">${promFinal}</td>` +
+          `<td style="position:sticky; right:0; z-index:1; background:${bgFila}; text-align:center; padding:8px 10px;" title="${estado.detalle}"><span class="materia-badge" style="${estiloEstado}">${estado.texto}</span></td>` +
           '</tr>';
       });
       tbody.innerHTML = bodyHtml;
@@ -13197,6 +13231,7 @@
       }
       let footHtml = '<tr style="background:var(--verde-950); color:white; position:sticky; bottom:0; z-index:4;">';
       footHtml += '<td colspan="2" style="position:sticky; left:0; z-index:5; background:var(--verde-950); padding:10px 12px; font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:rgba(255,255,255,0.7);">Promedio de la clase</td>';
+      footHtml += '<td></td>'; // columna CI
       let totalPromedioClase = 0;
       let totalPromedioCount = 0;
       materias.forEach((_, i) => {
@@ -13209,6 +13244,7 @@
       const promGeneral = totalPromedioCount > 0 ? String(Math.round(totalPromedioClase / totalPromedioCount)) : '—';
       const promGColor = isNaN(parseFloat(promGeneral)) ? 'rgba(255,255,255,0.5)' : colorEscalaSobreFondoOscuro(parseFloat(promGeneral));
       footHtml += `<td style="text-align:center; font-family:var(--f-datos); font-size:14px; font-weight:700; color:${promGColor}; border-left:2px solid rgba(255,255,255,0.25); padding:10px 12px; background:rgba(255,255,255,0.07);">${promGeneral}</td>`;
+      footHtml += '<td style="position:sticky; right:0; z-index:5; background:var(--verde-950);"></td>'; // columna Estado
       footHtml += '</tr>';
       tfoot.innerHTML = footHtml;
 
@@ -13220,7 +13256,8 @@
         leyenda.className = 'cent-leyenda';
         document.getElementById('tablaCentralizador').closest('.tabla-scroll-wrap').insertAdjacentElement('afterend', leyenda);
       }
-      leyenda.innerHTML = '<strong>Materias:</strong> ' + materias.map(m => `<span><b>${m.codigo}</b> ${m.nombre}</span>`).join('') +
+      leyenda.innerHTML = '<strong>Materias:</strong> ' + materias.map(m => `<span><b>${abrevMateria(m.codigo)}</b> ${m.nombre}</span>`).join('') +
+        '<div>Estado: <b>Aprobado</b> si aprobó todas sus materias (61 o más) · <b>Reprobado</b> si reprobó al menos una · <b>Pendiente</b> si todavía faltan notas.</div>' +
         '<div class="cent-leyenda-ayuda">Deslizá la tabla hacia la izquierda para ver todas las materias.</div>';
     };
 
@@ -13233,7 +13270,8 @@
       wb.creator = 'Instituto TESLAVI';
       const ws = wb.addWorksheet('Centralizador');
 
-      const totalCols = materias.length + 3; // # + Estudiante + materias + Promedio
+      const totalCols = materias.length + 5; // # + Estudiante + CI + materias + Promedio + Estado
+      const colProm = totalCols - 1;
       const colLetras = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
       // Fila 1: título institucional
@@ -13263,7 +13301,7 @@
       ws.getRow(3).height = 8;
 
       // Fila 4: cabeceras
-      const cabecera = ['#', 'Estudiante'].concat(materias.map(m => m.codigo)).concat(['Promedio Final']);
+      const cabecera = ['#', 'Estudiante', 'CI'].concat(materias.map(m => abrevMateria(m.codigo))).concat(['Promedio Final', 'Estado']);
       const filaCab = ws.getRow(4);
       filaCab.values = cabecera;
       filaCab.height = 24;
@@ -13278,7 +13316,9 @@
       // Anchos de columna
       ws.getColumn(1).width = 5;
       ws.getColumn(2).width = 32;
-      for (let c = 3; c <= totalCols - 1; c++) { ws.getColumn(c).width = 12; }
+      ws.getColumn(3).width = 15;
+      for (let c = 4; c < colProm; c++) { ws.getColumn(c).width = 12; }
+      ws.getColumn(colProm).width = 14;
       ws.getColumn(totalCols).width = 14;
 
       // Filas de datos
@@ -13289,7 +13329,7 @@
         const rowNum = idx + 5;
         const fila = ws.getRow(rowNum);
         fila.height = 18;
-        const rowData = [idx + 1, `${est.apellidos} ${est.nombres}`];
+        const rowData = [idx + 1, `${est.apellidos} ${est.nombres}`, String(est.ci || '—')];
         let sumEst = 0; let cntEst = 0;
 
         materias.forEach((mat, i) => {
@@ -13310,7 +13350,8 @@
         });
 
         const promEst = cntEst > 0 ? Math.round(sumEst / cntEst) : '';
-        rowData.push(promEst);
+        const estado = estadoCentralizador(est, materias, semestre, turno).texto;
+        rowData.push(promEst, estado);
         fila.values = rowData;
 
         // Color alternado
@@ -13331,8 +13372,10 @@
         ws.getCell(rowNum, 1).font = { color: { argb: 'FF64737A' }, size: 10 };
         ws.getCell(rowNum, 2).font = { bold: true, color: { argb: 'FF06231A' }, size: 11 };
 
-        // Promedio final — última columna
-        const cellProm = ws.getCell(rowNum, totalCols);
+        ws.getCell(rowNum, totalCols).font = { bold: true, size: 11, color: { argb: estado === 'Aprobado' ? 'FF0B3B2A' : estado === 'Reprobado' ? 'FFD32F2F' : 'FF64737A' } };
+
+        // Promedio final
+        const cellProm = ws.getCell(rowNum, colProm);
         if (typeof promEst === 'number') {
           cellProm.font = { name: 'Courier New', size: 12, bold: true, color: { argb: promEst >= 61 ? 'FF0B3B2A' : 'FFD32F2F' } };
           cellProm.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: promEst >= 61 ? 'FFE4EFE9' : 'FFFBEAE8' } };
@@ -13342,7 +13385,7 @@
       // Fila de promedios de clase
       const filaPromedios = ws.getRow(estudiantes.length + 5);
       filaPromedios.height = 22;
-      const promData = ['', 'Promedio de la clase'];
+      const promData = ['', 'Promedio de la clase', ''];
       let sumaGeneral = 0; let cntGeneral = 0;
       materias.forEach((_, i) => {
         const p = conteoPorMateria[i] > 0 ? Math.round(promediosPorMateria[i] / conteoPorMateria[i]) : '';
@@ -13389,13 +13432,13 @@
       doc.setFont('helvetica', 'normal');
       doc.text(`CENTRALIZADOR DE NOTAS — ${planNombre.toUpperCase()} — TURNO ${turno.toUpperCase()}`, 148.5, 14, { align: 'center' });
 
-      const head = [['#', 'Estudiante'].concat(materias.map(m => m.codigo)).concat(['Promedio Final'])];
+      const head = [['#', 'Estudiante', 'CI'].concat(materias.map(m => abrevMateria(m.codigo))).concat(['Promedio Final', 'Estado'])];
       const body = [];
       const promediosPorMateria = new Array(materias.length).fill(0);
       const conteoPorMateria = new Array(materias.length).fill(0);
 
       estudiantes.forEach((est, idx) => {
-        const row = [idx + 1, `${est.apellidos} ${est.nombres}`];
+        const row = [idx + 1, `${est.apellidos} ${est.nombres}`, String(est.ci || '—')];
         let sumEst = 0; let cntEst = 0;
         materias.forEach((mat, i) => {
           const esRegular = parseInt(est.semestre) === parseInt(semestre);
@@ -13413,26 +13456,27 @@
           if (!r.sinEvaluar) { promediosPorMateria[i] += r.notaFinal; conteoPorMateria[i]++; sumEst += r.notaFinal; cntEst++; }
         });
         const promEst = cntEst > 0 ? String(Math.round(sumEst / cntEst)) : '—';
-        row.push(promEst);
+        row.push(promEst, estadoCentralizador(est, materias, semestre, turno).texto);
         body.push(row);
       });
 
       // Fila de promedios
-      const footRow = ['', 'Promedio de la clase'];
+      const footRow = ['', 'Promedio de la clase', ''];
       let sumaGen = 0; let cntGen = 0;
       materias.forEach((_, i) => {
         const p = conteoPorMateria[i] > 0 ? String(Math.round(promediosPorMateria[i] / conteoPorMateria[i])) : '—';
         footRow.push(p);
         if (p !== '—') { sumaGen += parseFloat(p); cntGen++; }
       });
-      footRow.push(cntGen > 0 ? String(Math.round(sumaGen / cntGen)) : '—');
+      footRow.push(cntGen > 0 ? String(Math.round(sumaGen / cntGen)) : '—', '');
       body.push(footRow);
 
       // Anchuras dinámicas
-      const w = 270;
-      const wNum = 14;
-      const wNom = Math.max(38, w - materias.length * wNum - wNum - 8);
-      const colWidths = [8, wNom].concat(new Array(materias.length).fill(wNum)).concat([wNum]);
+      const w = 268;
+      const wNum = 16, wCi = 22, wEstado = 23;
+      const wNom = Math.max(38, w - (materias.length + 1) * wNum - 8 - wCi - wEstado);
+      const colNotas = {};
+      materias.forEach((_, i) => { colNotas[i + 3] = { halign: 'center', cellWidth: wNum }; });
 
       doc.autoTable({
         head,
@@ -13443,18 +13487,25 @@
         columnStyles: {
           0: { halign: 'center', cellWidth: 8, textColor: [100, 115, 122] },
           1: { halign: 'left', cellWidth: wNom, fontStyle: 'bold' },
-          [materias.length + 2]: { halign: 'center', cellWidth: wNum, fontStyle: 'bold', fillColor: [228, 239, 233] },
+          2: { halign: 'center', cellWidth: wCi },
+          ...colNotas,
+          [materias.length + 3]: { halign: 'center', cellWidth: wNum, fontStyle: 'bold', fillColor: [228, 239, 233] },
+          [materias.length + 4]: { halign: 'center', cellWidth: wEstado, fontStyle: 'bold' },
         },
         bodyStyles: { textColor: [23, 36, 32] },
         alternateRowStyles: { fillColor: [245, 247, 246] },
         didParseCell: function (data) {
-          if (data.section === 'body' && data.column.index >= 2) {
+          if (data.section === 'body' && data.column.index >= 3) {
             const val = parseFloat(data.cell.text[0]);
             if (!isNaN(val)) {
               data.cell.styles.textColor = val >= 61 ? [11, 59, 42] : [211, 47, 47];
               data.cell.styles.halign = 'center';
               data.cell.styles.fontStyle = 'bold';
             }
+          }
+          if (data.section === 'body' && data.column.index === materias.length + 4) {
+            const e = data.cell.text[0];
+            data.cell.styles.textColor = e === 'Aprobado' ? [11, 59, 42] : e === 'Reprobado' ? [211, 47, 47] : [100, 115, 122];
           }
           // Última fila = pie de promedios
           if (data.section === 'body' && data.row.index === body.length - 1) {
@@ -13476,13 +13527,15 @@
       const { estudiantes, materias, semestre, turno, planNombre } = window.centralizadorCache;
       if (!estudiantes || estudiantes.length === 0) { window.toast('Primero cargue el centralizador.', 'info'); return; }
       const logoCentralWord = await window.obtenerLogoTeslavi();
-      const logoCentralWordHtml = logoCentralWord ? `<img src="${logoCentralWord}" style="width:60px; height:60px; border-radius:50%; display:block; margin:0 auto 8px;">` : '';
+      const logoCentralWordHtml = logoCentralWord ? `<img src="${logoCentralWord}" width="60" height="60" style="width:60px; height:60px; border-radius:50%; display:block; margin:0 auto 8px;">` : '';
 
       let headRow = '<tr style="background:#06231A; color:white;">';
       headRow += '<th style="padding:6px 8px; text-align:center; width:28px;">#</th>';
       headRow += '<th style="padding:6px 8px; text-align:left; min-width:140px;">Estudiante</th>';
-      materias.forEach(m => { headRow += `<th style="padding:6px 8px; text-align:center; font-size:10px; min-width:52px;">${m.codigo}</th>`; });
+      headRow += '<th style="padding:6px 8px; text-align:center; min-width:60px;">CI</th>';
+      materias.forEach(m => { headRow += `<th style="padding:6px 8px; text-align:center; font-size:10px; min-width:52px; white-space:nowrap;">${abrevMateria(m.codigo)}</th>`; });
       headRow += '<th style="padding:6px 8px; text-align:center; background:#0F4F38; min-width:60px;">Promedio<br>Final</th>';
+      headRow += '<th style="padding:6px 8px; text-align:center; background:#0F4F38; min-width:70px;">Estado</th>';
       headRow += '</tr>';
 
       const promediosPorMateria = new Array(materias.length).fill(0);
@@ -13511,12 +13564,14 @@
         const promEst = cntEst > 0 ? String(Math.round(sumEst / cntEst)) : '—';
         const colorProm = promEst === '—' ? '#888' : (parseFloat(promEst) >= 61 ? '#0B3B2A' : '#D32F2F');
         const bgRow = idx % 2 === 0 ? '#fff' : '#F5F7F6';
-        bodyRows += `<tr style="background:${bgRow};"><td style="text-align:center; color:#64737A; padding:5px 8px; border:1px solid #DCE4E0; font-size:11px;">${idx + 1}</td><td style="font-weight:bold; color:#06231A; padding:5px 8px; border:1px solid #DCE4E0; font-size:12px; white-space:nowrap;">${est.apellidos} <span style="font-weight:normal;">${est.nombres}</span></td>${celdas}<td style="text-align:center; font-weight:bold; color:${colorProm}; padding:5px 8px; border:1px solid #DCE4E0; font-size:13px;">${promEst}</td></tr>`;
+        const estado = estadoCentralizador(est, materias, semestre, turno).texto;
+        const colorEstado = estado === 'Aprobado' ? '#0B3B2A' : estado === 'Reprobado' ? '#D32F2F' : '#64737A';
+        bodyRows += `<tr style="background:${bgRow};"><td style="text-align:center; color:#64737A; padding:5px 8px; border:1px solid #DCE4E0; font-size:11px;">${idx + 1}</td><td style="font-weight:bold; color:#06231A; padding:5px 8px; border:1px solid #DCE4E0; font-size:12px; white-space:nowrap;">${est.apellidos} <span style="font-weight:normal;">${est.nombres}</span></td><td style="text-align:center; padding:5px 8px; border:1px solid #DCE4E0; font-size:11px; white-space:nowrap;">${est.ci || '—'}</td>${celdas}<td style="text-align:center; font-weight:bold; color:${colorProm}; padding:5px 8px; border:1px solid #DCE4E0; font-size:13px;">${promEst}</td><td style="text-align:center; font-weight:bold; color:${colorEstado}; padding:5px 8px; border:1px solid #DCE4E0; font-size:11px;">${estado}</td></tr>`;
       });
 
       // Fila de promedios
       let footRow = '<tr style="background:#0F4F38; color:white;">';
-      footRow += '<td colspan="2" style="padding:6px 8px; font-weight:bold; font-size:11px;">Promedio de la clase</td>';
+      footRow += '<td colspan="3" style="padding:6px 8px; font-weight:bold; font-size:11px;">Promedio de la clase</td>';
       let sumaGen = 0; let cntGen = 0;
       materias.forEach((_, i) => {
         const p = conteoPorMateria[i] > 0 ? String(Math.round(promediosPorMateria[i] / conteoPorMateria[i])) : '—';
@@ -13526,9 +13581,10 @@
       });
       const pGen = cntGen > 0 ? String(Math.round(sumaGen / cntGen)) : '—';
       const cGen = pGen !== '—' && parseFloat(pGen) >= 61 ? '#A5D6C0' : '#FFBABA';
-      footRow += `<td style="text-align:center; font-weight:bold; color:${cGen}; padding:6px 8px; font-size:13px;">${pGen}</td></tr>`;
+      footRow += `<td style="text-align:center; font-weight:bold; color:${cGen}; padding:6px 8px; font-size:13px;">${pGen}</td><td></td></tr>`;
 
-      const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Centralizador<\/title><\/head><body>
+      const html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Centralizador<\/title>
+        <style>@page Horizontal { size: 29.7cm 21cm; mso-page-orientation: landscape; margin: 1.5cm; } div.Horizontal { page: Horizontal; }<\/style><\/head><body><div class="Horizontal">
         ${logoCentralWordHtml}
         <h2 style="font-family:Arial; color:#06231A; margin-bottom:4px;">INSTITUTO TECNOLÓGICO TESLAVI<\/h2>
         <h3 style="font-family:Arial; color:#146C46; margin:0 0 16px;">CENTRALIZADOR DE NOTAS — ${planNombre.toUpperCase()} — TURNO ${turno.toUpperCase()}<\/h3>
@@ -13538,7 +13594,7 @@
           <tfoot>${footRow}<\/tfoot>
         <\/table>
         <p style="font-family:Arial; font-size:10px; color:#64737A; margin-top:16px;">Generado el ${new Date().toLocaleString()}<\/p>
-      <\/body><\/html>`;
+      <\/div><\/body><\/html>`;
 
       const blob = new Blob(['\ufeff' + html], { type: 'application/msword' });
       const url = URL.createObjectURL(blob);
