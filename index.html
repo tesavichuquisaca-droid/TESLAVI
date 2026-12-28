@@ -3235,7 +3235,7 @@
 
               <!-- Configuración general por defecto (solo Admin) -->
               <div class="form-card" id="cardConfigFinancieraGeneral" style="max-width: 1100px; display:none;">
-                <div class="form-section-header"
+                <div class="form-section-header cfg-solo-admin"
                   style="margin-bottom: 16px; border-bottom: 1px solid var(--borde); padding-bottom: 16px;">
                   <h3>Configuración General de Cuotas</h3>
                   <p>Este monto y número de cuotas se aplican <strong>automáticamente a todo estudiante nuevo</strong>
@@ -3243,7 +3243,7 @@
                     los planes que ya existen, solo a los que se generen de ahora en adelante.</p>
                 </div>
                 <div class="form-section-body">
-                  <div class="form-grid-2">
+                  <div class="form-grid-2 cfg-solo-admin">
                     <div class="campo"><label for="cfgCostoSemestre">Costo del semestre por defecto (Bs.)</label><input
                         type="number" min="0" step="0.01" inputmode="decimal" id="cfgCostoSemestre" placeholder="2500">
                     </div>
@@ -3253,7 +3253,7 @@
                     <div class="campo"><label for="cfgGestionActual">Gestión actual</label><input type="text"
                         id="cfgGestionActual" placeholder="Ej. 2026-II"></div>
                   </div>
-                  <div class="form-actions" style="justify-content:flex-start; gap:12px; flex-wrap:wrap;">
+                  <div class="form-actions cfg-solo-admin" style="justify-content:flex-start; gap:12px; flex-wrap:wrap;">
                     <button type="button" class="btn-ingresar" id="btnGuardarConfigFinancieraGeneral"
                       style="width:auto; padding:12px 24px; margin:0;"
                       onclick="window.guardarConfigFinancieraGeneral()">Guardar Configuración</button>
@@ -3304,7 +3304,7 @@
                     <button type="button" class="btn-ingresar" id="btnGuardarFechasCuotas"
                       style="width: auto; padding: 12px 32px; margin: 0;" onclick="window.guardarFechasCuotas()">Guardar
                       Fechas de Cuotas</button>
-                    <button type="button" class="btn-ingresar"
+                    <button type="button" class="btn-ingresar cfg-solo-admin"
                       style="width: auto; padding: 12px 24px; margin: 0; background:#1976D2;"
                       onclick="window.resincronizarFechasCuotas()"
                       title="Los estudiantes que ya tenían cuotas generadas ANTES de este cambio se quedaron con la fecha vieja — este botón las actualiza a lo que está guardado arriba.">Actualizar
@@ -3343,7 +3343,7 @@
                     <li>Tocá <strong>Confirmar cambio de gestión</strong>. En ese mismo paso se <strong>cierra la gestión vieja</strong>, los estudiantes pasan de semestre, se crean los planes nuevos y <strong>lo que debían pasa como una cuota más</strong> al plan nuevo. No hay que cerrar nada antes.</li>
                   </ol>
                   <div id="cgAvisoSoloLectura" style="display:none; margin:0 0 14px; padding:10px 14px; background:var(--fondo); border:1px solid var(--borde); border-radius:var(--radio); font-size:13.5px;">
-                    <strong>Solo para consultar.</strong> Podés ver quién pasa, quién repite y quién egresa, y descargar el Excel. El cambio lo aplica <strong>Administración</strong>.</div>
+                    <strong>Solo para consultar.</strong> Podés ver quién pasa, quién repite y quién egresa, y descargar el Excel. El cambio lo aplica <strong>Administración</strong> o la <strong>Cajera</strong> (permiso "Cambio de Gestión").</div>
                   <div class="form-actions" style="justify-content:flex-start; gap:12px; flex-wrap:wrap;">
                     <button type="button" class="btn-ingresar" style="width:auto; padding:10px 20px; margin:0;"
                       onclick="window.cargarCambioGestion()">Calcular sugerencias</button>
@@ -6871,20 +6871,22 @@
 
       const esAdmin = (window.usuarioActual?.rol === 'Administrador' || window.usuarioActual?.rol === 'ADMIN' || window.usuarioActual?.rol === 'SuperAdmin');
       const tienePermisoFinanciero = esAdmin || (window.seccionesPermitidas && window.seccionesPermitidas.has('financiero'));
-      // Configuración (costo, cuotas, fechas, rellenar planes): solo Administración.
-      // La base de datos solo deja guardarla a Admin/SuperAdmin; a Cajera/Director
-      // se les mostraba y al guardar fallaba.
-      document.getElementById('cardConfigFinancieraGeneral').style.display = esAdmin ? 'block' : 'none';
-      // Cambio de Gestión: lo APLICA solo Administración; Director, Cajera y
-      // demás roles con Financiero lo pueden VER (sugerencias y Excel).
-      document.getElementById('cardCambioGestion').style.display = tienePermisoFinanciero ? 'block' : 'none';
-      window.cgSoloLectura = !esAdmin;
-      document.getElementById('cgAvisoSoloLectura').style.display = esAdmin ? 'none' : 'block';
-      document.querySelectorAll('#cardCambioGestion .cg-solo-admin').forEach(el => { el.style.display = esAdmin ? '' : 'none'; });
+      // Cambio de Gestión: lo aplica Administración o quien tenga el permiso
+      // "cambio-gestion" (la Cajera lo trae activado). Los demás con
+      // Financiero (Director…) solo lo ven.
+      const puedeCambioGestion = esAdmin || !!(window.seccionesPermitidas && window.seccionesPermitidas.has('cambio-gestion'));
+      // Configuración: costo y número de cuotas = solo Administración;
+      // las fechas de cuotas también quien hace el cambio de gestión.
+      document.getElementById('cardConfigFinancieraGeneral').style.display = puedeCambioGestion ? 'block' : 'none';
+      document.querySelectorAll('#cardConfigFinancieraGeneral .cfg-solo-admin').forEach(el => { el.style.display = esAdmin ? '' : 'none'; });
+      document.getElementById('cardCambioGestion').style.display = (tienePermisoFinanciero || puedeCambioGestion) ? 'block' : 'none';
+      window.cgSoloLectura = !puedeCambioGestion;
+      document.getElementById('cgAvisoSoloLectura').style.display = puedeCambioGestion ? 'none' : 'block';
+      document.querySelectorAll('#cardCambioGestion .cg-solo-admin').forEach(el => { el.style.display = puedeCambioGestion ? '' : 'none'; });
 
       await window.cargarConfigFinancieraDefault();
-      if (esAdmin) await window.cargarFechasCuotas();
-      if (tienePermisoFinanciero) {
+      if (puedeCambioGestion) await window.cargarFechasCuotas();
+      if (tienePermisoFinanciero || puedeCambioGestion) {
         const cgActual = document.getElementById('cgGestionActual');
         const cgNueva = document.getElementById('cgGestionNueva');
         const gestionActual = window.configFinancieroDefault?.gestion_actual || '';
@@ -7419,7 +7421,7 @@
     };
 
     window.confirmarCambioGestion = async function () {
-      if (window.cgSoloLectura) { window.toast('El cambio de gestión lo aplica Administración.', 'info'); return; }
+      if (window.cgSoloLectura) { window.toast('No tenés el permiso "Cambio de Gestión" (lo da el SuperAdmin en Usuarios → Permisos).', 'info'); return; }
       const msg = document.getElementById('mensajeCambioGestion');
       const gestionActual = document.getElementById('cgGestionActual').value.trim();
       const gestionNueva = document.getElementById('cgGestionNueva').value.trim();
