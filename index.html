@@ -1372,6 +1372,17 @@
                     <option value="Noche">Noche</option>
                   </select>
                 </div>
+                <div style="flex: 1;">
+                  <label for="filtroEstadoEst"
+                    style="font-size: 13px; font-weight: 500; color: var(--tinta-700); display: block; margin-bottom: 6px;">Filtrar
+                    por Estado</label>
+                  <select id="filtroEstadoEst" class="select-css" onchange="cargarEstudiantes()">
+                    <option value="Todos">Todos</option>
+                    <option value="Activo">Activos</option>
+                    <option value="Retirados">Retirados y abandonos</option>
+                    <option value="Egresado">Egresados</option>
+                  </select>
+                </div>
                 <div style="display: flex; gap: 8px; align-items: flex-end;">
                   <button onclick="cargarEstudiantes()" class="btn-ingresar"
                     style="width: auto; padding: 11px 24px; margin: 0;">
@@ -5819,11 +5830,26 @@
         html += `<div style="margin-top:6px;">Vuelve en la gestión <strong>${escHtml(gestion || 'actual')}</strong>: su <strong>historial queda guardado</strong>, empieza el semestre con notas nuevas y se le crea un <strong>plan de pago nuevo</strong> con los valores por defecto.</div>`;
         if (deuda > 0) {
           filaDeuda.style.display = 'flex';
+          html += `<div style="margin-top:6px;">Si no la sumás, la deuda queda en Financiero → Estudiantes retirados (marcada "deuda de antes").</div>`;
           document.getElementById('reincSumarDeuda').checked = true;
           document.getElementById('reincSumarDeudaTexto').innerHTML = `Sumar lo que quedó debiendo (<strong>${bs(deuda)}</strong>) como una cuota más de su plan nuevo.`;
         }
       }
+      if (deuda > 0) {
+        html = `<div style="background:#FBEAE9; border:1px solid #F3C6C2; color:var(--error-texto); border-radius:var(--radio); padding:10px 12px; margin-bottom:10px;">
+            <div style="font-weight:700; font-size:15px;">Debe ${bs(deuda)}</div>
+            <div style="font-size:13px; color:var(--texto);">Es lo que no pagó antes de retirarse. Podés cobrarle ahora o ${misma ? 'reincorporarlo (sus cuotas vuelven a correr)' : 'sumarlo a su plan nuevo'}.</div>
+            <button type="button" class="btn-secundario" style="margin:8px 0 0; padding:6px 12px; font-size:12.5px;" onclick="window.cobrarAntesDeReincorporar('${est.id}')">Cobrar ahora</button>
+          </div>` + html;
+      }
       info.innerHTML = html;
+    };
+
+    window.cobrarAntesDeReincorporar = function (estId) {
+      window.cerrarModalReincorporar();
+      cambiarSeccion('seccion-financiero', document.getElementById('menu-admin-financiero'));
+      setTimeout(() => window.verRetiradoFinanciero(estId), 900);
+      window.toast('Registrá el pago y después volvé a Estudiantes → Reincorporar.', 'info');
     };
 
     window.cerrarModalReincorporar = function () {
@@ -6006,7 +6032,7 @@
     window.eliminarEstudiante = async function (id) {
       const confirmado = await window.confirmarAccion({
         titulo: 'Eliminar estudiante',
-        cuerpo: 'Se eliminará de la base de datos junto con sus notas y asistencias. Esta acción no se puede deshacer.',
+        cuerpo: 'Solo para alguien cargado <strong>por error</strong>. Si dejó de estudiar, usá <strong>Retirar</strong> (el ícono de persona con "−"): así no se pierden sus pagos ni sus notas y puede volver.<br><br>Un estudiante con pagos o historial no se puede eliminar.',
         textoConfirmar: 'Eliminar',
         peligro: true
       });
@@ -6027,7 +6053,7 @@
         window.cargarEstudiantes();
       } catch (err) {
         console.error(err);
-        window.toast('Error al eliminar estudiante: ' + (err.message || JSON.stringify(err)), 'error');
+        window.toast(/No se puede eliminar/.test(err.message || '') ? err.message : 'Error al eliminar estudiante: ' + (err.message || JSON.stringify(err)), 'error');
       }
     };
 
@@ -6037,7 +6063,7 @@
 
       const confirmado = await window.confirmarAccion({
         titulo: `Eliminar ${checks.length} estudiante(s)`,
-        cuerpo: 'Se eliminarán de la base de datos junto con sus notas y asistencias. Esta acción no se puede deshacer.',
+        cuerpo: 'Solo para estudiantes cargados <strong>por error</strong>. Los que dejaron de estudiar se <strong>retiran</strong>, no se eliminan. Si alguno tiene pagos o historial, no se elimina ninguno.',
         textoConfirmar: 'Eliminar',
         peligro: true,
         palabraRequerida: 'ELIMINAR'
@@ -6064,7 +6090,7 @@
         window.cargarEstudiantes();
       } catch (err) {
         console.error(err);
-        window.toast('Error al eliminar estudiantes: ' + (err.message || JSON.stringify(err)), 'error');
+        window.toast(/No se puede eliminar/.test(err.message || '') ? err.message : 'Error al eliminar estudiantes: ' + (err.message || JSON.stringify(err)), 'error');
       }
     };
 
@@ -6116,6 +6142,9 @@
       if (fTurno !== "Todos") {
         query = query.eq("turno", fTurno);
       }
+      const fEstado = document.getElementById("filtroEstadoEst")?.value || "Todos";
+      if (fEstado === "Retirados") query = query.in("estado", ["Retirado", "Abandono"]);
+      else if (fEstado !== "Todos") query = query.eq("estado", fEstado);
 
       const { data, error } = await query;
       window.estudiantesActuales = data || []; // Guardar globalmente para exportaciones
