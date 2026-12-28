@@ -3301,19 +3301,8 @@
                     <div class="mensaje" id="mensajeFechasCuotas" role="alert" style="margin: 0;"></div>
                   </div>
 
-                  <div class="form-section-header"
-                    style="margin: 24px 0 16px; border-bottom: 1px solid var(--borde); padding-bottom: 16px;">
-                    <h3 style="font-size: 15px;">Cerrar gestión actual</h3>
-                    <p>Marca como "cerrado" (no se borra nada) todo plan de pago activo de la gestión de arriba, para
-                      que deje de sumarse en Por Cobrar / Deudores del panel financiero. Usalo solo si vas a abrir una
-                      gestión nueva por fuera del flujo de "Cambio de Gestión" — ese flujo ya lo hace por vos.</p>
-                  </div>
-                  <div class="form-actions" style="justify-content:flex-start; gap:12px; flex-wrap:wrap;">
-                    <button type="button" class="btn-ingresar"
-                      style="width:auto; padding:12px 24px; margin:0; background:#B91C1C;"
-                      onclick="window.cerrarGestionActual()">Cerrar gestión actual</button>
-                    <div class="mensaje" id="mensajeCerrarGestion" role="alert" style="margin: 0;"></div>
-                  </div>
+                  <!-- (037) Se quitó "Cerrar gestión actual": cerraba los planes SIN pasar la deuda
+                       a la gestión nueva. El "Cambio de Gestión" ya cierra y pasa la deuda solo. -->
                 </div>
               </div>
 
@@ -3336,14 +3325,22 @@
                     <div class="campo"><label for="cgGestionNueva">Gestión nueva</label><input type="text"
                         id="cgGestionNueva" placeholder="Ej. 2027-I"></div>
                   </div>
+                  <ol class="cg-pasos" style="margin:0 0 14px; padding:12px 14px 12px 34px; background:#FFF8E6; border:1px solid #F3D98B; border-radius:var(--radio); font-size:13.5px; line-height:1.6;">
+                    <li>Cargá arriba las <strong>fechas de pago de las cuotas de la gestión nueva</strong> (Configuración).</li>
+                    <li>Escribí la gestión nueva y tocá <strong>Calcular sugerencias</strong>. Revisá los que dicen REVISAR.</li>
+                    <li>Tocá <strong>Descargar respaldo (Excel)</strong>.</li>
+                    <li>Tocá <strong>Confirmar cambio de gestión</strong>. En ese mismo paso se <strong>cierra la gestión vieja</strong>, los estudiantes pasan de semestre, se crean los planes nuevos y <strong>lo que debían pasa como una cuota más</strong> al plan nuevo. No hay que cerrar nada antes.</li>
+                  </ol>
+                  <div id="cgAvisoSoloLectura" style="display:none; margin:0 0 14px; padding:10px 14px; background:var(--fondo); border:1px solid var(--borde); border-radius:var(--radio); font-size:13.5px;">
+                    <strong>Solo para consultar.</strong> Podés ver quién pasa, quién repite y quién egresa, y descargar el Excel. El cambio lo aplica <strong>Administración</strong>.</div>
                   <div class="form-actions" style="justify-content:flex-start; gap:12px; flex-wrap:wrap;">
                     <button type="button" class="btn-ingresar" style="width:auto; padding:10px 20px; margin:0;"
                       onclick="window.cargarCambioGestion()">Calcular sugerencias</button>
-                    <button type="button" class="btn-secundario" style="width:auto;"
+                    <button type="button" class="btn-secundario cg-solo-admin" style="width:auto;"
                       onclick="window.marcarTodosSegunSugerencia()">Tildar todo según sugerencia</button>
                     <button type="button" class="btn-secundario" style="width:auto;"
                       onclick="window.descargarRespaldoCambioGestion()">Descargar respaldo (Excel)</button>
-                    <button type="button" class="btn-secundario" style="width:auto;"
+                    <button type="button" class="btn-secundario cg-solo-admin" style="width:auto;"
                       onclick="window.irAMatricularNuevoDeGestion()">Matricular estudiantes nuevos de esta
                       gestión</button>
                   </div>
@@ -3382,7 +3379,7 @@
                       </table>
                     </div>
                   </div>
-                  <div class="form-actions">
+                  <div class="form-actions cg-solo-admin">
                     <div class="mensaje" id="mensajeCambioGestion" role="alert" style="margin: 0;"></div>
                     <button type="button" class="btn-ingresar" id="btnConfirmarCambioGestion"
                       style="width: auto; padding: 12px 32px; margin: 0; background:#B91C1C;"
@@ -6845,12 +6842,20 @@
 
       const esAdmin = (window.usuarioActual?.rol === 'Administrador' || window.usuarioActual?.rol === 'ADMIN' || window.usuarioActual?.rol === 'SuperAdmin');
       const tienePermisoFinanciero = esAdmin || (window.seccionesPermitidas && window.seccionesPermitidas.has('financiero'));
-      document.getElementById('cardConfigFinancieraGeneral').style.display = tienePermisoFinanciero ? 'block' : 'none';
-      document.getElementById('cardCambioGestion').style.display = esAdmin ? 'block' : 'none';
+      // Configuración (costo, cuotas, fechas, rellenar planes): solo Administración.
+      // La base de datos solo deja guardarla a Admin/SuperAdmin; a Cajera/Director
+      // se les mostraba y al guardar fallaba.
+      document.getElementById('cardConfigFinancieraGeneral').style.display = esAdmin ? 'block' : 'none';
+      // Cambio de Gestión: lo APLICA solo Administración; Director, Cajera y
+      // demás roles con Financiero lo pueden VER (sugerencias y Excel).
+      document.getElementById('cardCambioGestion').style.display = tienePermisoFinanciero ? 'block' : 'none';
+      window.cgSoloLectura = !esAdmin;
+      document.getElementById('cgAvisoSoloLectura').style.display = esAdmin ? 'none' : 'block';
+      document.querySelectorAll('#cardCambioGestion .cg-solo-admin').forEach(el => { el.style.display = esAdmin ? '' : 'none'; });
 
       await window.cargarConfigFinancieraDefault();
       if (esAdmin) await window.cargarFechasCuotas();
-      if (esAdmin) {
+      if (tienePermisoFinanciero) {
         const cgActual = document.getElementById('cgGestionActual');
         const cgNueva = document.getElementById('cgGestionNueva');
         const gestionActual = window.configFinancieroDefault?.gestion_actual || '';
@@ -7261,7 +7266,13 @@
         return;
       }
 
-      window.cambioGestionCache = (data || []).map(est => ({ est, sug: window.calcularSugerenciaEstudiante(est) }));
+      const ORDEN_TURNO = { 'Mañana': 1, 'Tarde': 2, 'Noche': 3 };
+      const ordenados = (data || []).slice().sort((a, b) =>
+        ((parseInt(a.semestre) || 99) - (parseInt(b.semestre) || 99)) ||
+        ((ORDEN_TURNO[a.turno] || 9) - (ORDEN_TURNO[b.turno] || 9)) ||
+        String(a.apellidos || '').localeCompare(String(b.apellidos || ''), 'es') ||
+        String(a.nombres || '').localeCompare(String(b.nombres || ''), 'es'));
+      window.cambioGestionCache = ordenados.map(est => ({ est, sug: window.calcularSugerenciaEstudiante(est) }));
       window.renderTablaCambioGestion();
     };
 
@@ -7272,16 +7283,25 @@
         tbody.innerHTML = `<tr><td colspan="4" class="tabla-vacia"><div class="tabla-vacia-texto">No hay estudiantes activos.</div></td></tr>`;
         return;
       }
+      const porCurso = {};
+      filas.forEach(({ est }) => { const k = `${parseInt(est.semestre)}|${est.turno || '—'}`; porCurso[k] = (porCurso[k] || 0) + 1; });
+      let cursoAnterior = null;
       tbody.innerHTML = filas.map(({ est, sug, resultado }) => {
         const semestreEst = parseInt(est.semestre);
+        const curso = `${semestreEst}|${est.turno || '—'}`;
+        let titulo = '';
+        if (curso !== cursoAnterior) {
+          cursoAnterior = curso;
+          titulo = `<tr class="cg-curso"><td colspan="4" style="background:var(--verde-950); color:#fff; font-weight:700; font-size:13px; padding:8px 14px; letter-spacing:.02em;">${semestreEst}° Semestre · ${escHtml(est.turno || '—')} <span style="font-weight:500; opacity:.75;">(${porCurso[curso]} estudiante${porCurso[curso] === 1 ? '' : 's'})</span></td></tr>`;
+        }
         const colorSug = sug.revisar ? '#B45309' : sug.accion === 'repite' ? 'var(--error-texto)' : sug.accion === 'egresa' ? '#4A154B' : 'var(--verde-800)';
-        return `
+        return titulo + `
           <tr data-est-id="${est.id}">
             <td style="font-weight:600; color:var(--verde-950);">${est.apellidos} <span style="font-weight:400; color:var(--texto);">${est.nombres}</span> <span style="display:block; font-family:var(--f-datos); font-size:11px; color:var(--texto-suave); font-weight:400;">CI ${est.ci || '—'}</span></td>
             <td style="white-space:nowrap;">${semestreEst}° · ${escHtml(est.turno || '—')}<span style="display:block; font-size:11px; color:var(--texto-suave);">el turno se mantiene</span></td>
             <td style="font-size:12px; color:${colorSug}; max-width:300px; font-weight:${sug.revisar ? 700 : 500};">${escHtml(sug.texto)}</td>
             <td style="text-align:center;">
-              <select class="select-css cg-resultado" style="padding:6px 8px; font-size:12.5px;" data-sugerido="${sug.accion}" onchange="window.cambioGestionCache.find(x=>x.est.id==='${est.id}').resultado=this.value; window.resumenCambioGestion();">
+              <select class="select-css cg-resultado" style="padding:6px 8px; font-size:12.5px;" ${window.cgSoloLectura ? 'disabled' : ''} data-sugerido="${sug.accion}" onchange="window.cambioGestionCache.find(x=>x.est.id==='${est.id}').resultado=this.value; window.resumenCambioGestion();">
                 <option value="">— elegir —</option>
                 <option value="promueve" ${semestreEst >= 6 ? 'disabled' : ''}>Promueve a ${semestreEst + 1}°</option>
                 <option value="repite">Repite ${semestreEst}°</option>
@@ -7370,6 +7390,7 @@
     };
 
     window.confirmarCambioGestion = async function () {
+      if (window.cgSoloLectura) { window.toast('El cambio de gestión lo aplica Administración.', 'info'); return; }
       const msg = document.getElementById('mensajeCambioGestion');
       const gestionActual = document.getElementById('cgGestionActual').value.trim();
       const gestionNueva = document.getElementById('cgGestionNueva').value.trim();
