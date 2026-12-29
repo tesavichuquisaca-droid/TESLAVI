@@ -4457,6 +4457,19 @@
     const SUPABASE_URL = "https://uiehqupijamcjptasqfl.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_aG68lfRUBKhEsYIHKf2t1w_zS8VgyzP";
 
+    // Respaldo: si assets/js/01-ui.js quedó viejo en el teléfono (o no se
+    // subió), las listas igual se ordenan y nada se traba.
+    if (typeof window.compararApellidos !== 'function') {
+      const PART = { de: 1, del: 1, la: 1, las: 1, los: 1, y: 1, da: 1, das: 1, do: 1, dos: 1, van: 1, von: 1, san: 1, santa: 1 };
+      const cant = (ap) => String(ap || '').trim().split(/\s+/).filter(x => x && !PART[x.toLowerCase()]).length;
+      window.compararApellidos = function (a, b) {
+        a = a || {}; b = b || {};
+        const ga = cant(a.apellidos) <= 1 ? 0 : 1, gb = cant(b.apellidos) <= 1 ? 0 : 1;
+        if (ga !== gb) return ga - gb;
+        return String(a.apellidos || '').localeCompare(String(b.apellidos || ''), 'es', { sensitivity: 'base' }) ||
+          String(a.nombres || '').localeCompare(String(b.nombres || ''), 'es', { sensitivity: 'base' });
+      };
+    }
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const vistaLogin = document.getElementById("vistaLogin");
@@ -7291,9 +7304,10 @@
         return;
       }
       tbody.innerHTML = window.filaCargando(4, 'Calculando sugerencias...');
+      try {
 
       // Fechas de trimestre frescas: la nota final depende de ellas (asistencia).
-      await window.cargarConfigTrimestres();
+      try { await window.cargarConfigTrimestres(); } catch (e) { console.warn('No se pudieron cargar las fechas de trimestre', e); }
 
       const { data, error } = await supabaseClient.from('estudiantes')
         .select('id, nombres, apellidos, ci, semestre, turno, estado, calificaciones, asistencias, materias_arrastre')
@@ -7301,7 +7315,7 @@
         .order('apellidos', { ascending: true });
       if (error) {
         console.error(error);
-        tbody.innerHTML = `<tr><td colspan="4" class="tabla-vacia" style="color:var(--error-texto);">Error al cargar estudiantes.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" class="tabla-vacia" style="color:var(--error-texto);">Error al cargar estudiantes: ${escHtml(error.message || '')}. Revisá la conexión.</td></tr>`;
         return;
       }
 
@@ -7310,8 +7324,24 @@
         ((parseInt(a.semestre) || 99) - (parseInt(b.semestre) || 99)) ||
         ((ORDEN_TURNO[a.turno] || 9) - (ORDEN_TURNO[b.turno] || 9)) ||
         window.compararApellidos(a, b));
-      window.cambioGestionCache = ordenados.map(est => ({ est, sug: window.calcularSugerenciaEstudiante(est) }));
+      // Un estudiante con datos raros no traba a todos: queda para REVISAR.
+      const conProblemas = [];
+      window.cambioGestionCache = ordenados.map(est => {
+        try {
+          return { est, sug: window.calcularSugerenciaEstudiante(est) };
+        } catch (e) {
+          console.error('Sugerencia falló para', est.id, e);
+          conProblemas.push(`${est.apellidos || ''} ${est.nombres || ''}`.trim());
+          return { est, sug: { accion: '', revisar: true, texto: 'REVISAR — no se pudo calcular (datos de notas o semestre con un formato raro). Elegí a mano.', reprobadas: [], sinEvaluar: [], troncales: [], detalleMaterias: [], materiasArrastreStr: est.materias_arrastre || null, arrastreSiRepiteStr: est.materias_arrastre || null } };
+        }
+      });
       window.renderTablaCambioGestion();
+      if (conProblemas.length) window.toast(`${conProblemas.length} estudiante(s) con datos raros quedaron para REVISAR: ${conProblemas.slice(0, 5).join(', ')}${conProblemas.length > 5 ? '…' : ''}`, 'info');
+
+      } catch (err) {
+        console.error(err);
+        tbody.innerHTML = `<tr><td colspan="4" class="tabla-vacia" style="color:var(--error-texto);">No se pudieron calcular las sugerencias: ${escHtml(err && err.message || String(err))}. Recargá la página (Ctrl + F5) y probá de nuevo; si sigue, mandame este mensaje.</td></tr>`;
+      }
     };
 
     window.renderTablaCambioGestion = function () {
