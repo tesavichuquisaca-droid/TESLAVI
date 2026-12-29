@@ -188,3 +188,55 @@
     });
   });
 })();
+
+/* ---------------- Orden de las listas de estudiantes ----------------
+   Regla del instituto: primero los que tienen UN SOLO apellido (en
+   orden alfabético), después los que tienen dos (en orden alfabético).
+   "De la Cruz" cuenta como un solo apellido.
+   - window.compararApellidos(a, b): para ordenar en la página.
+   - Todo lo que la base devuelve "ordenado por apellidos" (estudiantes)
+     se reordena acá con esta misma regla, así todas las listas, las
+     exportaciones a Excel / PDF / Word y el portal docente quedan igual. */
+(function () {
+  var PARTICULAS = { de: 1, del: 1, la: 1, las: 1, los: 1, y: 1, da: 1, das: 1, 'do': 1, dos: 1, van: 1, von: 1, san: 1, santa: 1, vda: 1, 'vda.': 1 };
+  function cantidadApellidos(ap) {
+    var t = String(ap || '').trim().split(/\s+/).filter(function (x) { return x && !PARTICULAS[x.toLowerCase()]; });
+    return t.length;
+  }
+  function norm(s) { return String(s || '').trim(); }
+  function compararApellidos(a, b) {
+    a = a || {}; b = b || {};
+    var ga = cantidadApellidos(a.apellidos) <= 1 ? 0 : 1;
+    var gb = cantidadApellidos(b.apellidos) <= 1 ? 0 : 1;
+    if (ga !== gb) return ga - gb;
+    return norm(a.apellidos).localeCompare(norm(b.apellidos), 'es', { sensitivity: 'base' }) ||
+      norm(a.nombres).localeCompare(norm(b.nombres), 'es', { sensitivity: 'base' });
+  }
+  window.cantidadApellidos = cantidadApellidos;
+  window.compararApellidos = compararApellidos;
+  window.ordenarPorApellido = function (lista, obtener) {
+    obtener = obtener || function (x) { return x; };
+    return (lista || []).slice().sort(function (x, y) { return compararApellidos(obtener(x), obtener(y)); });
+  };
+
+  // Respuestas de Supabase pedidas "order=apellidos…": se reordenan.
+  if (!window.fetch || window.__fetchOrdenApellidos) return;
+  window.__fetchOrdenApellidos = true;
+  var fetchOriginal = window.fetch.bind(window);
+  window.fetch = function (entrada, opciones) {
+    var url = typeof entrada === 'string' ? entrada : (entrada && entrada.url) || '';
+    var metodo = ((opciones && opciones.method) || (entrada && entrada.method) || 'GET').toUpperCase();
+    var p = fetchOriginal(entrada, opciones);
+    if (metodo !== 'GET' || url.indexOf('/rest/v1/') === -1 || !/[?&]order=apellidos/.test(url)) return p;
+    return p.then(function (resp) {
+      var tipo = resp.headers.get('content-type') || '';
+      if (!resp.ok || tipo.indexOf('json') === -1 || tipo.indexOf('pgrst.object') !== -1) return resp;
+      return resp.clone().json().then(function (datos) {
+        if (!Array.isArray(datos) || !datos.length || !datos[0] || !('apellidos' in datos[0])) return resp;
+        var cabeceras = new Headers(resp.headers);
+        cabeceras.delete('content-length');
+        return new Response(JSON.stringify(datos.slice().sort(compararApellidos)), { status: resp.status, statusText: resp.statusText, headers: cabeceras });
+      }).catch(function () { return resp; });
+    });
+  };
+})();
