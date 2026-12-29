@@ -3343,7 +3343,7 @@
                     <li>Tocá <strong>Confirmar cambio de gestión</strong>. En ese mismo paso se <strong>cierra la gestión vieja</strong>, los estudiantes pasan de semestre, se crean los planes nuevos y <strong>lo que debían pasa como una cuota más</strong> al plan nuevo. No hay que cerrar nada antes.</li>
                   </ol>
                   <div id="cgAvisoSoloLectura" style="display:none; margin:0 0 14px; padding:10px 14px; background:var(--fondo); border:1px solid var(--borde); border-radius:var(--radio); font-size:13.5px;">
-                    <strong>Solo para consultar.</strong> Podés ver quién pasa, quién repite y quién egresa, y descargar el Excel. El cambio lo aplica <strong>Administración</strong> o la <strong>Cajera</strong> (permiso "Cambio de Gestión").</div>
+                    <strong>Solo para consultar.</strong> Podés ver quién pasa, quién repite y quién egresa, y descargar el Excel. El cambio lo aplica quien tiene el permiso <strong>"Cambio de Gestión"</strong> (Administración, Director, Cajera).</div>
                   <div class="form-actions" style="justify-content:flex-start; gap:12px; flex-wrap:wrap;">
                     <button type="button" class="btn-ingresar" style="width:auto; padding:10px 20px; margin:0;"
                       onclick="window.cargarCambioGestion()">Calcular sugerencias</button>
@@ -4266,7 +4266,7 @@
   <!-- ===== Retirar estudiante (036) ===== -->
   <div class="modal-overlay" id="modalRetiroEstudiante">
     <div class="modal-card" style="max-width: 520px;">
-      <h2 style="font-family: var(--f-display); font-size: 22px; color: var(--verde-950); margin: 0 0 4px;">Retirar estudiante</h2>
+      <h2 id="tituloModalRetiro" style="font-family: var(--f-display); font-size: 22px; color: var(--verde-950); margin: 0 0 4px;">Retirar estudiante</h2>
       <p style="color: var(--texto-suave); font-size: 14px; margin: 0 0 20px;" id="lblRetiroEstudiante">Estudiante</p>
 
       <div class="form-grid-2">
@@ -5307,7 +5307,7 @@
       if (!data || !data.length) { window.toast('Esa gestión no tiene notas guardadas.', 'info'); return; }
       const mapEst = new Map((ests || []).map(e => [e.id, e]));
       const nombreDe = id => { const e = mapEst.get(id); return e ? `${e.apellidos} ${e.nombres}` : ''; };
-      data.sort((a, b) => (a.semestre_estudiante - b.semestre_estudiante) || nombreDe(a.estudiante_id).localeCompare(nombreDe(b.estudiante_id)) || String(a.materia_codigo).localeCompare(b.materia_codigo));
+      data.sort((a, b) => (a.semestre_estudiante - b.semestre_estudiante) || window.compararApellidos(mapEst.get(a.estudiante_id), mapEst.get(b.estudiante_id)) || String(a.materia_codigo).localeCompare(b.materia_codigo));
 
       const wb = new ExcelJS.Workbook();
       const ws = wb.addWorksheet(`Gestión ${gestion}`.slice(0, 31));
@@ -5697,7 +5697,8 @@
       return data?.valor || '';
     }
     async function buscarEstudianteCompleto(estId) {
-      let est = (window.estudiantesActuales || []).find(e => String(e.id) === String(estId));
+      let est = (window.estudiantesActuales || []).find(e => String(e.id) === String(estId))
+        || ((window.cambioGestionCache || []).find(x => String(x.est.id) === String(estId)) || {}).est;
       if (!est || est.calificaciones === undefined) {
         const { data } = await supabaseClient.from('estudiantes').select('*').eq('id', estId).maybeSingle();
         if (data) est = data;
@@ -5713,6 +5714,7 @@
       window.retiroActual = { est, cuotas: [] };
       document.getElementById('lblRetiroEstudiante').textContent = `${est.apellidos} ${est.nombres} · CI ${est.ci} · ${est.semestre}° ${est.turno}`;
       document.getElementById('retiroEstado').value = estadoPreset === 'Abandono' ? 'Abandono' : 'Retirado';
+      document.getElementById('tituloModalRetiro').textContent = window.retiroDesdeCambioGestion === estId ? 'Marcar abandono' : 'Retirar estudiante';
       document.getElementById('retiroFecha').value = hoyISO();
       document.getElementById('retiroFecha').max = hoyISO();
       document.getElementById('retiroMotivo').value = '';
@@ -5750,6 +5752,7 @@
     window.cerrarModalRetiro = function () {
       document.getElementById('modalRetiroEstudiante').classList.remove('activo');
       window.retiroActual = null;
+      window.retiroDesdeCambioGestion = null;
     };
 
     window.confirmarRetiro = async function () {
@@ -5785,8 +5788,13 @@
           p_cobrar_vencido: cobrar, p_historial: historial
         });
         if (error) throw error;
+        const desdeCambio = window.retiroDesdeCambioGestion === est.id;
         window.cerrarModalRetiro();
-        window.toast(`${est.apellidos} ${est.nombres} quedó como ${estado}.` + (Number(data?.deuda) > 0 ? ` Debe ${bs(data.deuda)} (Financiero → Estudiantes retirados).` : ''), 'exito');
+        window.toast(`${est.apellidos} ${est.nombres} quedó como ${estado}.` + (Number(data?.deuda) > 0 ? ` Debe ${bs(data.deuda)} (Financiero → Estudiantes retirados).` : '') + (desdeCambio ? ' Salió de la lista del cambio de gestión.' : ''), 'exito');
+        if (desdeCambio && window.cambioGestionCache) {
+          window.cambioGestionCache = window.cambioGestionCache.filter(x => String(x.est.id) !== String(est.id));
+          window.renderTablaCambioGestion();
+        }
         try { await window.registrarAuditoria(`Estudiante ${estado.toLowerCase()}: ${est.nombres} ${est.apellidos} (CI: ${est.ci})`, 'Estudiantes'); } catch (e) { }
         if (window.cargarEstudiantes) window.cargarEstudiantes();
       } catch (err) {
@@ -7301,8 +7309,7 @@
       const ordenados = (data || []).slice().sort((a, b) =>
         ((parseInt(a.semestre) || 99) - (parseInt(b.semestre) || 99)) ||
         ((ORDEN_TURNO[a.turno] || 9) - (ORDEN_TURNO[b.turno] || 9)) ||
-        String(a.apellidos || '').localeCompare(String(b.apellidos || ''), 'es') ||
-        String(a.nombres || '').localeCompare(String(b.nombres || ''), 'es'));
+        window.compararApellidos(a, b));
       window.cambioGestionCache = ordenados.map(est => ({ est, sug: window.calcularSugerenciaEstudiante(est) }));
       window.renderTablaCambioGestion();
     };
@@ -7332,11 +7339,12 @@
             <td style="white-space:nowrap;">${semestreEst}° · ${escHtml(est.turno || '—')}<span style="display:block; font-size:11px; color:var(--texto-suave);">el turno se mantiene</span></td>
             <td style="font-size:12px; color:${colorSug}; max-width:300px; font-weight:${sug.revisar ? 700 : 500};">${escHtml(sug.texto)}</td>
             <td style="text-align:center;">
-              <select class="select-css cg-resultado" style="padding:6px 8px; font-size:12.5px;" ${window.cgSoloLectura ? 'disabled' : ''} data-sugerido="${sug.accion}" onchange="window.cambioGestionCache.find(x=>x.est.id==='${est.id}').resultado=this.value; window.resumenCambioGestion();">
+              <select class="select-css cg-resultado" style="padding:6px 8px; font-size:12.5px;" ${window.cgSoloLectura ? 'disabled' : ''} data-sugerido="${sug.accion}" onchange="window.cgCambioResultado('${est.id}', this)">
                 <option value="">— elegir —</option>
                 <option value="promueve" ${semestreEst >= 6 ? 'disabled' : ''}>Promueve a ${semestreEst + 1}°</option>
                 <option value="repite">Repite ${semestreEst}°</option>
                 <option value="egresa" ${semestreEst < 6 ? 'disabled' : ''}>Egresa</option>
+                <option value="abandono">Abandono (dejó de venir)…</option>
               </select>
             </td>
           </tr>
@@ -7348,6 +7356,22 @@
         const sel = tr.querySelector('.cg-resultado');
         if (it && sel && it.resultado) sel.value = it.resultado;
       });
+      window.resumenCambioGestion();
+    };
+
+    /* Resultado elegido en la tabla. "Abandono" abre el formulario de
+       retiro (fecha, motivo, deuda, qué se cobra); al confirmarlo el
+       estudiante queda como Abandono y sale de esta lista. */
+    window.cgCambioResultado = function (estId, sel) {
+      const item = window.cambioGestionCache.find(x => String(x.est.id) === String(estId));
+      if (!item) return;
+      if (sel.value === 'abandono') {
+        sel.value = item.resultado || '';
+        window.retiroDesdeCambioGestion = estId;
+        window.abrirModalRetiro(estId, 'Abandono');
+        return;
+      }
+      item.resultado = sel.value;
       window.resumenCambioGestion();
     };
 
@@ -7364,6 +7388,7 @@
         <span style="color:var(--verde-800);">Sugeridos: <strong>${n(x => x.sug.accion === 'promueve')}</strong> promueven</span>
         <span style="color:var(--error-texto);"><strong>${n(x => x.sug.accion === 'repite')}</strong> repiten</span>
         <span style="color:#4A154B;"><strong>${n(x => x.sug.accion === 'egresa')}</strong> egresan</span>
+        ${n(x => x.resultado === 'abandono') ? `<span style="color:#92400E;">Marcados abandono: <strong>${n(x => x.resultado === 'abandono')}</strong></span>` : ''}
         ${revisar ? `<span style="color:#B45309;"><strong>${revisar}</strong> a revisar (faltan notas)</span>` : ''}
         <span style="margin-left:auto;">${sinElegir ? `Faltan elegir: <strong>${sinElegir}</strong>` : '<strong style="color:var(--verde-800);">Todos elegidos ✓</strong>'}</span>`;
     };
@@ -7448,7 +7473,8 @@
         estudiante_id: x.est.id,
         accion: x.resultado,
         materias_arrastre: x.resultado === 'promueve' ? x.sug.materiasArrastreStr
-          : x.resultado === 'repite' ? x.sug.arrastreSiRepiteStr : null
+          : x.resultado === 'repite' ? x.sug.arrastreSiRepiteStr
+          : x.resultado === 'abandono' ? (x.est.materias_arrastre || null) : null
       }));
 
       // Backup de notas: una fila por estudiante + materia de esta gestión.
@@ -7469,7 +7495,7 @@
             recuperatorio: r.n.recuperatorio,
             nota_final: r.notaFinal,
             estado: r.sinEvaluar ? 'Sin evaluar' : (r.aprobado ? 'Aprobado' : 'Reprobado'),
-            decision: x.resultado,
+            decision: x.resultado === 'abandono' ? 'retirado' : x.resultado,
             detalle: { t1: r.n.t1, t2: r.n.t2, asistencia_t1: r.a1, asistencia_t2: r.a2,
               asistencia_dias: obtenerAsistObjMateria(x.est, m.codigo) }
           });
@@ -7493,10 +7519,12 @@
       const promovidos = promociones.filter(p => p.accion === 'promueve').length;
       const repiten = promociones.filter(p => p.accion === 'repite').length;
       const egresan = promociones.filter(p => p.accion === 'egresa').length;
+      const abandonos = promociones.filter(p => p.accion === 'abandono').length;
 
       const ok = await window.confirmarAccion({
         titulo: 'Confirmar cambio de gestión',
-        cuerpo: `Vas a promover ${promovidos} estudiante(s), repetir ${repiten}, egresar ${egresan}, cerrar la gestión ${gestionActual} y generar los planes de pago de ${gestionNueva}.<br><br>
+        cuerpo: `Vas a promover ${promovidos} estudiante(s), repetir ${repiten}, egresar ${egresan}${abandonos ? `, marcar ${abandonos} como <strong>Abandono</strong>` : ''}, cerrar la gestión ${gestionActual} y generar los planes de pago de ${gestionNueva}.<br><br>
+          ${abandonos ? `• Los de <strong>Abandono</strong> pasan a esa lista en Estudiantes, no reciben plan nuevo y lo que ya debían queda en Financiero → Estudiantes retirados. Si vuelven, se usa "Reincorporar".<br>` : ''}
           • Las notas de ${gestionActual} se guardan en el <strong>Historial Académico</strong> y después se limpian (promovidos y repitentes empiezan de cero).<br>
           • Lo que quedó <strong>sin pagar</strong> pasa como una cuota extra al plan de ${gestionNueva}.<br>
           • Planes anuales (primer semestre) y profesionales siguen activos, sin plan nuevo.<br>
@@ -7527,7 +7555,7 @@
         if (error) throw error;
         msg.style.background = '#E4EFE9';
         msg.style.color = 'var(--verde-800)';
-        msg.textContent = `Listo: ${data.promovidos} promovidos, ${data.repiten} repiten, ${data.egresan} egresaron, ${data.planes_creados} plan(es) de pago creados para ${gestionNueva}. `
+        msg.textContent = `Listo: ${data.promovidos} promovidos, ${data.repiten} repiten, ${data.egresan} egresaron, ${data.abandonos ? data.abandonos + ' abandono(s), ' : ''}${data.planes_creados} plan(es) de pago creados para ${gestionNueva}. `
           + `${data.historial} nota(s) guardadas en el Historial Académico${data.respaldos ? ` y respaldo completo de ${data.respaldos} estudiante(s)` : ''}. `
           + `${data.deudas_transferidas} deuda(s) pasadas a la gestión nueva (Bs. ${Number(data.monto_deudas || 0).toFixed(2)})`
           + `${data.deudas_retenidas ? `, ${data.deudas_retenidas} sin plan nuevo quedan con su plan anterior activo` : ''}. `
@@ -8697,7 +8725,7 @@
         if (s !== 0) return s;
         const t = (x.estudiante.turno || '').localeCompare(y.estudiante.turno || '');
         if (t !== 0) return t;
-        return (x.estudiante.apellidos || '').localeCompare(y.estudiante.apellidos || '');
+        return window.compararApellidos(x.estudiante, y.estudiante);
       });
 
       window.cobranzaCache = lista;
@@ -9589,7 +9617,7 @@
         const partes = clave.split('|');
         const semLabel = partes[1];
         const turnoLabel = partes[2];
-        gmorosos.sort((a, b) => `${a.apellidos} ${a.nombres}`.localeCompare(`${b.apellidos} ${b.nombres}`));
+        gmorosos.sort(window.compararApellidos);
 
         let subtotalGrupo = 0;
         const filas = gmorosos.map((e, idx) => {
@@ -9687,7 +9715,7 @@
         const partes = clave.split('|');
         const semLabel = partes[1];
         const turnoLabel = partes[2];
-        gmorosos.sort((a, b) => `${a.apellidos} ${a.nombres}`.localeCompare(`${b.apellidos} ${b.nombres}`));
+        gmorosos.sort(window.compararApellidos);
 
         let subtotalSaldo = 0;
         const bodyGrupo = gmorosos.map((e, idx) => {
@@ -9810,7 +9838,7 @@
         const partes = clave.split('|');
         const semLabel = partes[1];
         const turnoLabel = partes[2];
-        gmorosos.sort((a, b) => `${a.apellidos} ${a.nombres}`.localeCompare(`${b.apellidos} ${b.nombres}`));
+        gmorosos.sort(window.compararApellidos);
 
         let subtotalGrupo = 0;
 
@@ -10041,7 +10069,7 @@
           const partes = clave.split('|');
           const semLabel = partes[1];
           const turnoLabel = partes[2];
-          gmorosos.sort((a, b) => `${a.apellidos} ${a.nombres}`.localeCompare(`${b.apellidos} ${b.nombres}`));
+          gmorosos.sort(window.compararApellidos);
 
           let subtotalSaldo = 0;
           const bodyGrupo = gmorosos.map((e, idx) => {
@@ -10297,7 +10325,7 @@
           const partes = clave.split('|');
           const semLabel = partes[1];
           const turnoLabel = partes[2];
-          gmorosos.sort((a, b) => `${a.apellidos} ${a.nombres}`.localeCompare(`${b.apellidos} ${b.nombres}`));
+          gmorosos.sort(window.compararApellidos);
 
           let subtotalMoro = 0;
           ws3.mergeCells(`A${filaMoro}:H${filaMoro}`);
